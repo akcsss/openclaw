@@ -79,6 +79,7 @@ export interface ProcessSession {
   operatorSource?: QueuedOperatorRecoverySource;
   exitWakeAfterYield?: true;
   resumesYieldedRun?: true;
+  runWaitsForExit?: true;
   notifyOnExit?: boolean;
   notifyOnExitEmptySuccess?: boolean;
   exitNotified?: boolean;
@@ -155,6 +156,7 @@ const activeExecSessions = new Map<
   { session: ProcessSession; promoted: boolean; settled?: Deferred }
 >();
 let finishedSessionOutputChars = 0;
+const evictedRunJobs = new Map<string, EvictedRunJob[]>();
 
 let sweeper: NodeJS.Timeout | null = null;
 let sweeperDueAt = 0;
@@ -305,12 +307,19 @@ export function getFinishedSession(id: string) {
   return finishedSessions.get(id);
 }
 
-function deleteFinishedSession(id: string): boolean {
+function deleteFinishedSession(id: string, evicted = false): boolean {
   const session = finishedSessions.get(id);
   if (!session) {
     return false;
   }
   finishedSessions.delete(id);
+  if (evicted && session.scopeKey && session.runWaitsForExit && !hasDeliveredExit(session)) {
+    const { exitCode, exitSignal, exitReason, cancellationRequested, finalizationFailed } = session;
+    evictedRunJobs.set(session.scopeKey, [
+      ...(evictedRunJobs.get(session.scopeKey) ?? []),
+      { id, exitCode, exitSignal, exitReason, cancellationRequested, finalizationFailed },
+    ]);
+  }
   finishedSessionOutputChars -= session.output.length;
   session.durable?.remove();
   queueProcessChange(session);
@@ -343,6 +352,9 @@ export function clearFinishedSessionsForScopes(scopeKeys: Iterable<string>): voi
     if (session.scopeKey && retiredScopes.has(session.scopeKey)) {
       deleteFinishedSession(id);
     }
+  }
+  for (const scopeKey of retiredScopes) {
+    evictedRunJobs.delete(scopeKey);
   }
   scheduleSweeper();
 }
@@ -666,7 +678,7 @@ function moveToFinished(session: ProcessSession) {
     if (oldestSessionId === undefined) {
       break;
     }
-    deleteFinishedSession(oldestSessionId);
+    deleteFinishedSession(oldestSessionId, true);
   }
   scheduleSweeper();
 }
@@ -689,6 +701,35 @@ export function hasDeliveredExit(session: ProcessSession): boolean {
   return session.terminalPollObserved === true || adoptedExitNotices.has(session);
 }
 
+export type EvictedRunJob = Pick<
+  ProcessSession,
+  "id" | "exitCode" | "exitSignal" | "exitReason" | "cancellationRequested" | "finalizationFailed"
+>;
+
+/** Uncollected jobs a run waits for; only what process history still holds, plus the ids it dropped. */
+export function listRunJobs(scopeKey: string): ProcessSession[] {
+  return [...runningSessions.values(), ...finishedSessions.values()].filter(
+    (session) =>
+      session.backgrounded &&
+      session.runWaitsForExit &&
+      session.scopeKey === scopeKey &&
+      !hasDeliveredExit(session),
+  );
+}
+
+export function listEvictedRunJobs(scopeKey: string): readonly EvictedRunJob[] {
+  return evictedRunJobs.get(scopeKey) ?? [];
+}
+
+export function forgetEvictedRunJobs(scopeKey: string, count: number): void {
+  const remaining = listEvictedRunJobs(scopeKey).slice(count);
+  if (remaining.length > 0) {
+    evictedRunJobs.set(scopeKey, remaining);
+  } else {
+    evictedRunJobs.delete(scopeKey);
+  }
+}
+
 function resetProcessRegistryForTests() {
   clearTimeout(changeTimer);
   changeTimer = undefined;
@@ -698,6 +739,7 @@ function resetProcessRegistryForTests() {
   processSessionStartOrders = new WeakMap();
   nextProcessSessionStartOrder = 0;
   finishedSessionOutputChars = 0;
+  evictedRunJobs.clear();
   for (const active of activeExecSessions.values()) {
     active.settled?.resolve();
   }
@@ -716,7 +758,7 @@ function scheduleSweeper() {
   let nextExpiration = Number.POSITIVE_INFINITY;
   for (const [id, session] of finishedSessions) {
     if (session.expiresAt <= now) {
-      deleteFinishedSession(id);
+      deleteFinishedSession(id, true);
     } else {
       nextExpiration = Math.min(nextExpiration, session.expiresAt);
     }
