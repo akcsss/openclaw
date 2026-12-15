@@ -34,6 +34,7 @@ import { EMBEDDED_RUN_LANE_TIMEOUT_GRACE_MS } from "../embedded-agent-runner/run
 import { FailoverError, resolveFailoverStatus } from "../failover-error.js";
 import { CLI_PARTIAL_OUTPUT_REJECTED_ERROR_CODE } from "../failover/error.js";
 import { applyPluginTextReplacements } from "../plugin-text-transforms.js";
+import { cliNativeReplyKey } from "./assistant-identity.js";
 import { createCliContextPublisher } from "./context-usage.js";
 import type { CliEventHandlers } from "./execute-events.js";
 import { createCliAbortError, executeNodeClaudeRun } from "./execute-node-claude.js";
@@ -264,7 +265,21 @@ export async function executeCliProcess(params: {
           params.toolTracking.onAssistantRecord();
           params.diagnostics?.observeAssistantMessage(message);
         },
-        onNativeReplyRejected: params.options?.onNativeReplyRejected,
+        onNativeReplyStreamed: (externalId, cliSessionId, end) => {
+          if (
+            params.events.emitLiveEvents &&
+            !params.toolTracking.shouldSuppressAssistantOutput()
+          ) {
+            (params.events.assistantSource.nativeReplies ??= new Map()).set(externalId, {
+              key: cliNativeReplyKey({ cliSessionId, externalId }),
+              end,
+            });
+          }
+        },
+        onNativeReplyRejected: (externalId) => {
+          params.events.assistantSource.nativeReplies?.delete(externalId);
+          params.options?.onNativeReplyRejected?.(externalId);
+        },
         onNativeReply: (reply) => {
           sawNativeReply = true;
           if (!params.nodePlacement && !runParams.controlOperation) {
