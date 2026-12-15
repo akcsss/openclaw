@@ -267,6 +267,7 @@ describe("createCliJsonlStreamingParser events", () => {
       text: "Checking tools. Done.",
       rawFinalText: "Done.",
       sessionId: "gemini-session-stream",
+      diagnosticUsage: { input: 4, output: 5, total: 9, usageReport: { state: "available" } },
       usage: {
         input: 4,
         output: 5,
@@ -332,6 +333,7 @@ describe("createCliJsonlStreamingParser events", () => {
       text: "Hello world",
       sessionId: "custom-successor",
       usage: { input: 3, output: 2, total: 5 },
+      diagnosticUsage: { input: 3, output: 2, total: 5, usageReport: { state: "available" } },
     });
   });
 
@@ -487,6 +489,7 @@ describe("createCliJsonlStreamingParser events", () => {
         severity: "error",
         message: "Invalid stream payload",
       },
+      diagnosticUsage: { total: 1, usageReport: { state: "available" } },
     });
   });
 

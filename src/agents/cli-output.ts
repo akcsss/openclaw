@@ -1,13 +1,13 @@
 import { truncateUtf16Safe } from "@openclaw/normalization-core/utf16-slice";
 import type { CliBackendConfig } from "../plugins/cli-backend.types.js";
 import type { CliOutput } from "./cli-output-contracts.js";
+import { parseCliJson } from "./cli-output-json.js";
 import {
   collectExplicitCliErrorText,
   collectRawCliErrorText,
   decodeCliRecords,
   describeClaudeTurnStop,
   supportsCliJsonlToolEvents,
-  parseCliJson,
 } from "./cli-output-records.js";
 import { CLI_STREAM_JSON_MISSING_RESULT_ERROR } from "./cli-output-stream-output.js";
 import { createCliJsonlStreamingParser } from "./cli-output-stream.js";

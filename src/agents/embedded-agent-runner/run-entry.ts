@@ -61,6 +61,7 @@ import {
   classifyEmbeddedAgentRunResultForModelFallback,
   mergeEmbeddedAgentRunResultForModelFallbackExhaustion,
 } from "./result-fallback-classifier.js";
+import { observeCandidateGoalUsage } from "./run-entry-goal-usage.js";
 import { resolveRunEntryModelSelection } from "./run-entry-model-selection.js";
 import {
   createRunEntryCandidatePlanner,
@@ -252,7 +253,8 @@ async function runEmbeddedAgentEntryInternal<T extends EmbeddedAgentRunResult>(
   const assistantErrorTranscript = createAssistantErrorTranscript();
   let failed = true;
   let candidateIndex = 0;
-  const completedCandidates: Array<EmbeddedAgentMeta | undefined> = [];
+  const completedCandidates: (EmbeddedAgentMeta | undefined)[] = [];
+  const goalUsage = params.goalUsage ?? {};
   const committedSideEffect =
     params.behavior.kind === "command-rpc" ? params.behavior.hasCommittedSideEffect : undefined;
   const readChannelDeliveryEvidence =
@@ -536,37 +538,58 @@ async function runEmbeddedAgentEntryInternal<T extends EmbeddedAgentRunResult>(
               });
             }
             const plan = await planCandidate(provider, model, agentHarnessRuntimeOverride);
-            const result = await params.runCandidate(provider, model, {
-              modelFallbackAvailability,
-              resolvedModelSelection,
-              modelFallbacksOverride: selection.fallbacksOverride,
-              agentHarnessRuntimeOverride,
-              plan,
-              route,
-              assistantErrorTranscript,
-              ...(runOptions.forceFallbackRetry
-                ? {
-                    authProfileFailurePolicy: "local" as const,
-                    cyberAccessProgram: "daybreak_blue" as const,
-                    authProfileId: runOptions.authProfileId,
+            let meteredWorkStarted = false;
+            const candidate = { runtime: plan.runtime, cli: route.kind === "cli" };
+            const result = await params
+              .runCandidate(provider, model, {
+                observeMeteredPhase: (phase) => {
+                  if (
+                    phase === "model_call_started" ||
+                    phase === "assistant_output_started" ||
+                    phase === "tool_execution_started"
+                  ) {
+                    meteredWorkStarted = true;
                   }
-                : { authProfileId: options.configuredFallbackProfileId }),
-              classifyResult,
-              allowTransientCooldownProbe: options.allowTransientCooldownProbe,
-              releaseUnstartedProbe: options.releaseUnstartedProbe,
-              isFinalFallbackAttempt: options.isFinalFallbackAttempt,
-              isFallbackRetry,
-              modelRoutingProvenance: runOptions.forceFallbackRetry
-                ? {
-                    ...options.modelRoutingProvenance,
-                    stage: "fallback",
-                    fallbackReason: "unknown",
-                  }
-                : options.modelRoutingProvenance,
-              contextEngineLogicalTurnLease,
-              onContextEngineTurnCandidate: (facts) => {
-                contextEngineTurnCandidate = facts;
-              },
+                },
+                modelFallbackAvailability,
+                resolvedModelSelection,
+                modelFallbacksOverride: selection.fallbacksOverride,
+                agentHarnessRuntimeOverride,
+                plan,
+                route,
+                assistantErrorTranscript,
+                ...(runOptions.forceFallbackRetry
+                  ? {
+                      authProfileFailurePolicy: "local" as const,
+                      cyberAccessProgram: "daybreak_blue" as const,
+                      authProfileId: runOptions.authProfileId,
+                    }
+                  : { authProfileId: options.configuredFallbackProfileId }),
+                classifyResult,
+                allowTransientCooldownProbe: options.allowTransientCooldownProbe,
+                releaseUnstartedProbe: options.releaseUnstartedProbe,
+                isFinalFallbackAttempt: options.isFinalFallbackAttempt,
+                isFallbackRetry,
+                modelRoutingProvenance: runOptions.forceFallbackRetry
+                  ? {
+                      ...options.modelRoutingProvenance,
+                      stage: "fallback",
+                      fallbackReason: "unknown",
+                    }
+                  : options.modelRoutingProvenance,
+                contextEngineLogicalTurnLease,
+                onContextEngineTurnCandidate: (facts) => {
+                  contextEngineTurnCandidate = facts;
+                },
+              })
+              .catch((error: unknown) => {
+                observeCandidateGoalUsage(goalUsage, { ...candidate, meteredWorkStarted, error });
+                throw error;
+              });
+            observeCandidateGoalUsage(goalUsage, {
+              ...candidate,
+              meta: result.meta,
+              meteredWorkStarted,
             });
             if (params.thinking) {
               const thinking = result.meta.requestShaping?.thinking ?? plan.thinkLevel;
@@ -896,7 +919,7 @@ async function runEmbeddedAgentEntryInternal<T extends EmbeddedAgentRunResult>(
         });
       }
     };
-    return { ...fallbackResult, result, terminal, settleSessionOverride };
+    return { ...fallbackResult, ...goalUsage, result, terminal, settleSessionOverride };
   } finally {
     releaseRunEntryTurnState(params.identity.runId);
     try {
