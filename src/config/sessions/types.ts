@@ -310,6 +310,11 @@ type SessionEntryCore = SessionEntryProvenance &
     forkSource?: { sessionKey: string; sessionId: string; entryId?: string };
     previousSessionId?: string;
     forkedFromParent?: boolean;
+    /**
+     * Room a forked session belongs to, recorded once when the fork is created. Turns without an
+     * inbound message (scheduled runs) apply that room's tool policy, as they do in the room's own session.
+     */
+    conversationScope?: SessionConversationScope;
     spawnDepth?: number;
     subagentRole?: "orchestrator" | "leaf";
     subagentControlScope?: "children" | "none";
@@ -476,6 +481,13 @@ export type SessionProfileInvolvement = {
   hidden: boolean;
   updatedAt: number;
   lastMention?: { generation: string; sequence: number; timestamp: number };
+};
+
+/** Room identity only: never resolved permissions or a sender. */
+export type SessionConversationScope = {
+  channel: string;
+  kind: "group" | "channel";
+  id: string;
 };
 
 export type SessionScheduledMemoryParent = {
