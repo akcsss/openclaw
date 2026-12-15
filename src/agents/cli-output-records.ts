@@ -497,6 +497,7 @@ export function parseCliJson(
   let usage: CliUsage | undefined;
   let text = "";
   let sawStructuredOutput = false;
+  let lastError: CliOutput | undefined;
   for (const parsed of parsedRecords) {
     sessionId = pickCliSessionId(parsed, backend) ?? sessionId;
     usage = readCliUsage(parsed) ?? usage;
@@ -522,7 +523,8 @@ export function parseCliJson(
             : isRecord(parsed.error) && Boolean(readNestedErrorMessage(parsed.error)))));
     const errorText = shouldClassifyError ? collectExplicitCliErrorText(parsed) : "";
     if (errorText) {
-      return { text: "", sessionId, usage, errorText, errorRecord: parsed };
+      lastError = { text: "", sessionId, usage, errorText, errorRecord: parsed };
+      continue;
     }
     const nextText =
       collectCliText(parsed.message) ||
@@ -545,6 +547,9 @@ export function parseCliJson(
     }
   }
 
+  if (lastError) {
+    return lastError;
+  }
   if (!text && !sawStructuredOutput) {
     return null;
   }

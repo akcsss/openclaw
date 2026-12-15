@@ -251,96 +251,59 @@ describe("runEmbeddedAgentEntry", () => {
     ]);
   });
 
-  it.each(["healthy", "rate limited", "in cooldown"] as const)(
-    "keeps the configured context engine when the model is %s",
-    async (scenario) => {
-      const limited = scenario !== "healthy";
-      const registry = createEmptyPluginRegistry();
-      registerContextEngineInRegistry(registry, "legacy", () => new LegacyContextEngine(), "core");
-      registerContextEngineInRegistry(
-        registry,
-        "strict",
-        () =>
-          Object.assign(new LegacyContextEngine(), {
-            info: {
-              id: "strict",
-              name: "Strict",
-              hostRequirements: {
-                "agent-run": { requiredCapabilities: ["assemble-before-prompt"] },
-              },
+  it("skips a manual backup incompatible with the selected context engine", async () => {
+    const registry = createEmptyPluginRegistry();
+    registerContextEngineInRegistry(registry, "legacy", () => new LegacyContextEngine(), "core");
+    registerContextEngineInRegistry(
+      registry,
+      "strict",
+      () =>
+        Object.assign(new LegacyContextEngine(), {
+          info: {
+            id: "strict",
+            name: "Strict",
+            hostRequirements: {
+              "agent-run": { requiredCapabilities: ["assemble-before-prompt"] },
             },
-          }),
-        "plugin:strict",
-      );
-      state.cliBackends.add("fallback-provider");
-      state.selectAgentHarness.mockImplementation(() => ({
-        id: "native",
-        contextEngineHostCapabilities: ["assemble-before-prompt"],
-      }));
-      const real = await vi.importActual<typeof import("../model-fallback-runner.js")>(
-        "../model-fallback-runner.js",
-      );
-      state.runWithModelFallback.mockImplementationOnce(async (params: FallbackRunnerParams) => {
-        if (scenario !== "in cooldown") {
-          return real.runWithModelFallback(params);
-        }
-        const options = fallbackAttemptOptions(params, "rate_limit");
-        await expect(
-          params.run(fallbackRoute.provider, fallbackRoute.model, options),
-        ).rejects.toMatchObject({ reason: "route_unavailable" });
-        const result = await params.run("native-backup", "second", options);
-        return {
-          outcome: "completed",
-          provider: "native-backup",
-          model: "second",
-          result,
-          attempts: [],
-        };
-      });
-      const attempted: string[] = [];
-      const result = await withPluginRuntimeRegistryScope(registry, () =>
-        runEntry({
-          behavior: channelDelivery,
-          selection: {
-            ...primaryRoute,
-            cfg: { plugins: { slots: { contextEngine: "strict" } } },
-            modelFallbackAvailability: {
-              kind: "rate_limit_only",
-              models: ["fallback-provider/fallback-model", "native-backup/second"],
-            },
-            manifestPlugins: [],
-          },
-          runCandidate: async (provider, model, options) => {
-            const lease = options.contextEngineLogicalTurnLease;
-            if (provider === fallbackRoute.provider) {
-              lease.selectForHost({
-                host: { id: "cli", label: "CLI", capabilities: [] },
-                operation: "agent-run",
-                requiresDurableCommit: false,
-              });
-            }
-            expect(lease.begin().registeredId).toBe("strict");
-            attempted.push(model);
-            if (limited && model === primaryRoute.model) {
-              throw new FailoverError("Rate limited", { reason: "rate_limit", status: 429 });
-            }
-            return makeResult({ provider, model });
           },
         }),
-      );
-      expect(attempted).toEqual(
-        scenario === "in cooldown"
-          ? ["second"]
-          : limited
-            ? [primaryRoute.model, "second"]
-            : [primaryRoute.model],
-      );
-      expect(result.model).toBe(limited ? "second" : primaryRoute.model);
-      if (!limited) {
-        expect(state.ensureSelectedAgentHarnessPlugin).toHaveBeenCalledOnce();
-      }
-    },
-  );
+      "plugin:strict",
+    );
+    state.cliBackends.add("fallback-provider");
+    state.selectAgentHarness.mockImplementation(() => ({
+      id: "native",
+      contextEngineHostCapabilities: ["assemble-before-prompt"],
+    }));
+    const real = await vi.importActual<typeof import("../model-fallback-runner.js")>(
+      "../model-fallback-runner.js",
+    );
+    state.runWithModelFallback.mockImplementationOnce(real.runWithModelFallback);
+    const attempted: string[] = [];
+    const result = await withPluginRuntimeRegistryScope(registry, () =>
+      runEntry({
+        behavior: channelDelivery,
+        selection: {
+          ...primaryRoute,
+          cfg: { plugins: { slots: { contextEngine: "strict" } } },
+          modelFallbackAvailability: {
+            kind: "rate_limit_only",
+            models: ["fallback-provider/fallback-model", "native-backup/second"],
+          },
+          manifestPlugins: [],
+        },
+        runCandidate: async (provider, model, options) => {
+          expect(options.contextEngineLogicalTurnLease.begin().registeredId).toBe("strict");
+          attempted.push(model);
+          if (model === primaryRoute.model) {
+            throw new FailoverError("Rate limited", { reason: "rate_limit", status: 429 });
+          }
+          return makeResult({ provider, model });
+        },
+      }),
+    );
+    expect(attempted).toEqual([primaryRoute.model, "second"]);
+    expect(result.model).toBe("second");
+  });
 
   it("registers lazy harness plugins before selecting preflight hosts", async () => {
     const events: string[] = [];

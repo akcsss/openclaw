@@ -395,10 +395,10 @@ export async function executePreparedCliRun(
       toolTracking,
       getRunState: () => ({ failed: runFailed, error: runError }),
     });
+    const outputMode =
+      encodedInput?.output ?? (useResume ? backend.resumeOutput : undefined) ?? backend.output;
     try {
       const logOutputText = isTruthyEnvValue(process.env[CLI_BACKEND_LOG_OUTPUT_ENV]);
-      const outputMode =
-        encodedInput?.output ?? (useResume ? backend.resumeOutput : undefined) ?? backend.output;
       const initialGatewayCaptureKey =
         nodePlacement || !context.mcpDeliveryCapture ? undefined : crypto.randomUUID();
       const mcpCaptureAttempt = nodePlacement
@@ -698,7 +698,16 @@ export async function executePreparedCliRun(
           ...(acceptedSessionSpawns ? { acceptedSessionSpawns } : {}),
         });
       }
-      if (toolSummary.calls > 0 && params.modelFallbackAvailability?.kind === "rate_limit_only") {
+      const unobservedNativeTools =
+        outputMode !== "jsonl" &&
+        !params.disableTools &&
+        (backendResolved.nativeToolMode === "always-on" ||
+          (backendResolved.nativeToolMode === "selectable" &&
+            params.cliToolAvailability?.native.length !== 0));
+      if (
+        params.modelFallbackAvailability?.kind === "rate_limit_only" &&
+        (toolSummary.calls > 0 || unobservedNativeTools)
+      ) {
         const failure = toErrorObject(runError, "CLI failed.");
         recordModelFallbackStop(failure);
         runError = failure;

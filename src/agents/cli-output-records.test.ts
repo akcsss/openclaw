@@ -79,6 +79,16 @@ const stoppedAnswer = (terminalReason = "hook_stopped", stopReason = "tool_use")
 });
 
 describe("parseCliJson", () => {
+  it("keeps the final authentication failure after an earlier CLI 429", () => {
+    const raw = joinJsonlFrames(
+      { type: "error", message: "429 Too Many Requests" },
+      { type: "error", message: "HTTP 401: Invalid API key" },
+    );
+    expect(parseCliJson(raw, { command: "custom", output: "json" }).errorText).toBe(
+      "HTTP 401: Invalid API key",
+    );
+  });
+
   it.each([
     {
       name: "default alias order past blank and nonstring fields",

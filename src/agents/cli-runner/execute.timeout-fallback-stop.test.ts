@@ -3,7 +3,6 @@ import { createDeferred } from "../../../test/helpers/promise.js";
 import { BLOCKED_TOOL_CALL_ABORT_FLOOR_MS as WORK_GRACE_MS } from "../../logging/diagnostic-run-activity.js";
 import { buildPreparedCliRunContext } from "../cli-runner.test-helpers.js";
 import { hasModelFallbackStop } from "../failover-error.js";
-import { runWithModelFallback } from "../model-fallback-runner.js";
 import { waitUntilAborted } from "./execute-plugin.test-support.js";
 import { executePreparedCliRun } from "./execute.js";
 import {
@@ -22,70 +21,32 @@ const TOOL = {
 };
 const execute = wrapPreparedCliRunWithTestAdmission(executePreparedCliRun);
 
-it.each(["none", "picked", "backup"] as const)(
-  "keeps manual fallback from repeating native tools run by %s",
-  async (toolModel) => {
+it.each(["429 Too Many Requests", "HTTP 500 Internal Server Error"])(
+  "stops manual replay after native tool use followed by %s",
+  async (message) => {
     vi.useRealTimers();
-    const availability = {
-      kind: "rate_limit_only" as const,
-      models: ["claude-cli/backup", "anthropic/last"],
-    };
     const context = buildPreparedCliRunContext({
-      provider: "claude-cli",
-      model: toolModel === "backup" ? "backup" : "picked",
+      model: "picked",
       config: { plugins: { enabled: false } },
       workspaceDir: process.cwd(),
       timeoutMs: RUN_TIMEOUT_MS,
       backend: { command: process.execPath, sessionMode: "none", systemPromptFileArg: undefined },
     });
-    context.params.modelFallbackAvailability = availability;
+    context.params.modelFallbackAvailability = {
+      kind: "rate_limit_only",
+      models: ["other/backup"],
+    };
     context.backendResolved.bundleMcp = false;
     context.executionTarget = {
       kind: "plugin",
       async *execute() {
-        if (toolModel !== "none") {
-          yield TOOL;
-          yield {
-            type: "user",
-            message: {
-              role: "user",
-              content: [{ type: "tool_result", tool_use_id: "tool", content: "Completed." }],
-            },
-          };
-        }
-        const error =
-          toolModel === "backup" ? "HTTP 500 Internal Server Error" : "429 Too Many Requests";
-        yield { type: "result", is_error: true, errors: [error] };
+        yield TOOL;
+        yield { type: "result", is_error: true, errors: [message] };
       },
     };
-    const attempted: string[] = [];
-    const result = runWithModelFallback({
-      cfg: undefined,
-      provider: "claude-cli",
-      model: "picked",
-      manifestPlugins: [],
-      skipAuthProfileRuntime: true,
-      modelFallbackAvailability: availability,
-      run: async (_provider, model) => {
-        attempted.push(model);
-        if (model === "picked" && toolModel === "backup") {
-          throw new Error("429 Too Many Requests");
-        }
-        return model === "last" || (model === "backup" && toolModel === "none")
-          ? { text: "Backup answer" }
-          : execute(context);
-      },
-    });
-    if (toolModel === "backup") {
-      await expect(result).rejects.toThrow("HTTP 500");
-      expect(attempted).toEqual(["picked", "backup"]);
-    } else if (toolModel === "picked") {
-      await expect(result).rejects.toMatchObject({ reason: "rate_limit" });
-      expect(attempted).toEqual(["picked"]);
-    } else {
-      await expect(result).resolves.toMatchObject({ model: "backup" });
-      expect(attempted).toEqual(["picked", "backup"]);
-    }
+    const failure = await execute(context).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ message });
+    expect(hasModelFallbackStop(failure)).toBe(true);
   },
 );
 

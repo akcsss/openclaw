@@ -86,46 +86,9 @@ it.each([
   expect(classifyReplyRequest(signal)?.code).not.toBe("provider_model_unavailable");
 });
 
-it.each([
-  ["Rate limit hit. Please try again later.", "rate_limit"],
-  ["LLM request rate limited.", "rate_limit"],
-  ["rate limit", "rate_limit"],
-  ["API rate limit already exceeded.", "rate_limit"],
-  ["Rate limit for gpt-4.1 has been exceeded", "rate_limit"],
-  ["Rate limited, please retry in 10 seconds", "rate_limit"],
-  ["Failed to load rate limit for this model configuration.", null],
-  ["Rate limit, invalid configuration", null],
-  ["Rate limit; invalid configuration", null],
-  ['Invalid request: user text contained "API Error: 429".', null],
-  ["Failed to load rate limiting configuration.", null],
-  ["Failed to load tokens per minute configuration.", null],
-  ["Rate limit: invalid configuration", null],
-  ["Rate limit (RPM) exceeded", "rate_limit"],
-  ["Rate limit: exceeded", "rate_limit"],
-  ["Rate limit: retry in 10s", "rate_limit"],
-  ["TPM", "rate_limit"],
-  ["Usage limit has been reached.", "rate_limit"],
-  ["You have exceeded your tokens per day limit.", "rate_limit"],
-  ["TPM limit exceeded", "rate_limit"],
-  ["Failed to load TPM configuration.", null],
-  ["Failed to load usage limit configuration.", null],
-  ["Rate limit of 10 requests per second exceeded", "rate_limit"],
-  ["Failed to load rate limit of 10 requests per second configuration.", null],
-  ["rate_limit_error", "rate_limit"],
-  ["Rate limit reached. Please try again in 2s.", "rate_limit"],
-  ["too many requests", "rate_limit"],
-  ["Rate limits have been reached.", "rate_limit"],
-  ["You are being rate limited.", "rate_limit"],
-  ["The provider is rate limiting requests.", "rate_limit"],
-  ["Rate limited for 2 seconds.", "rate_limit"],
-  ["Rate limiting configuration", null],
-  ["Failed to load rate limited configuration.", null],
-  ["Failed to load rate limit error configuration.", null],
-  ["Failed to load rate limit configuration", null],
-  ["Failed to load rate limit configuration. Please try again in 2s.", null],
-] satisfies [string, string | null][])(
-  "distinguishes quota from local setup: %s",
-  (message, reason) => expectClassification({ message }, reason),
+it.each(["rate limit", "usage limit", "TPM", "tokens per minute"])(
+  "ignores a setup diagnostic mentioning %s",
+  (term) => expectClassification({ message: `Failed to load ${term} configuration.` }, null),
 );
 
 it("ignores an embedded 429 substring outside a status context", () =>

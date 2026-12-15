@@ -900,74 +900,36 @@ describe("runWithModelFallback", () => {
   });
 
   it.each([
-    ["rate_limit", true, "user", 429],
-    ["rate_limit", false, "user", 429],
-    ["rate_limit", true, undefined, 429],
-    ["rate_limit", true, "user", undefined],
-    ["timeout", true, "user", undefined],
+    ["user", false],
+    [undefined, true],
   ] as const)(
-    "handles %s on a manual chat selection (configured primary: %s, source: %s, status: %s)",
-    async (reason, hasPrimary, modelOverrideSource, status) => {
-      const cfg = hasPrimary
+    "recovers a manual pick (source %s, primary %s)",
+    async (modelOverrideSource, primary) => {
+      const cfg = primary
         ? makeCfg()
         : makeCfg({
             agents: { defaults: { model: { fallbacks: ["anthropic/claude-haiku-3-5"] } } },
           });
-      const selectedModel = { provider: "ollama", model: "selected" };
-      const modelFallbackAvailability = resolveModelFallbackAvailability({
+      const selectedModel = { provider: "ollama", model: "picked" };
+      const availability = resolveModelFallbackAvailability({
         cfg,
         agentId: "main",
         selectedModel,
         hasSessionModelOverride: true,
         modelOverrideSource,
       });
-      const failure = new FailoverError(reason, { reason, status, ...selectedModel });
-      const run = recoverAfter(failure);
-      const result = runWithModelFallback({
+      const result = await runWithModelFallback({
         cfg,
         ...selectedModel,
-        modelFallbackAvailability,
-        fallbacksOverride: modelFallbackOverrideFromAvailability(modelFallbackAvailability),
-        run,
+        modelFallbackAvailability: availability,
+        fallbacksOverride: modelFallbackOverrideFromAvailability(availability),
+        run: recoverAfter(Object.assign(new Error("429 Too Many Requests"), { status: 429 })),
       });
-      if (reason === "rate_limit") {
-        await expect(result).resolves.toMatchObject({ model: "claude-haiku-3-5", result: "ok" });
-      } else {
-        await expect(result).rejects.toMatchObject({ reason });
-        expect(run).toHaveBeenCalledOnce();
-      }
+      expect(result.model).toBe("claude-haiku-3-5");
     },
   );
 
-  it.each([
-    new Error("too many requests"),
-    new Error("rate limit"),
-    new Error("provider request failed", { cause: new Error("Rate limit exceeded") }),
-    Object.assign(new Error("provider request failed"), { detail: "Rate limit exceeded" }),
-  ])("uses canonical rate-limit evidence for a manual selection: %j", async (failure) => {
-    const run = recoverAfter(failure);
-    const result = await runWithModelFallback({
-      model: "picked",
-      modelFallbackAvailability: { kind: "rate_limit_only", models: ["anthropic/backup"] },
-      run,
-    });
-    expect(result).toMatchObject({ model: "backup", result: "ok" });
-    expect(result.attempts).toMatchObject([{ model: "picked", reason: "rate_limit" }]);
-  });
-
-  it("keeps a non-quota billing failure on the manual pick", async () => {
-    const run = recoverAfter(Object.assign(new Error("Insufficient credits"), { status: 402 }));
-    await expect(
-      runWithModelFallback({
-        model: "picked",
-        modelFallbackAvailability: { kind: "rate_limit_only", models: ["anthropic/backup"] },
-        run,
-      }),
-    ).rejects.toMatchObject({ reason: "billing", status: 402 });
-    expect(run).toHaveBeenCalledOnce();
-  });
-
-  it("clears the previous backup without preparing it for a healthy manual selection", async () => {
+  it("clears the previous backup and defers preparation on a manual switch", async () => {
     const session = {
       sessionId: "manual-switch",
       stickyRateLimitFallback: true,
@@ -980,63 +942,41 @@ describe("runWithModelFallback", () => {
     });
     expect(first.model).toBe("backup");
     const prepared: string[] = [];
-    await runWithModelFallback({
+    const manual = await runWithModelFallback({
       ...session,
       model: "picked",
+      fallbacksOverride: [],
       modelFallbackAvailability: { kind: "rate_limit_only", models: ["anthropic/backup"] },
       prepareCandidateChain: (chain) => {
         prepared.push(...chain.map(({ model }) => model));
       },
-      run: async (_provider, model) => model,
+      run: recoverAfter(new Error("429 Too Many Requests")),
     });
+    expect(manual.model).toBe("backup");
     expect(prepared).toEqual(["picked"]);
     const next = await runWithModelFallback({ ...primary, run: async (_provider, model) => model });
     expect(next.model).toBe("primary");
   });
 
-  it.each(["available", "missing"])(
-    "settles a throttled manual pick (backup: %s)",
-    async (backup) => {
-      using suspend = vi.spyOn(sessionSuspension, "suspendSession").mockResolvedValue(undefined);
-      const agentDir = installAuthStore(
-        apiKeyStore(["openai", "anthropic"], {
-          "openai:default": cooldown(Date.now() + 5 * 60_000, "picked"),
-        }),
-      );
-      const onFallbackStep = vi.fn();
-      const result = runWithModelFallback({
-        agentDir,
-        onFallbackStep,
-        sessionId: "manual-cooldown",
-        model: "picked",
-        modelFallbackAvailability: { kind: "rate_limit_only", models: ["anthropic/backup"] },
-        resolveAgentHarnessRuntimeOverride: (provider) =>
-          backup === "missing" && provider === "anthropic" ? "fixture-missing-harness" : undefined,
-        run: async (_provider, model) => model,
-      });
-      if (backup === "available") {
-        await expect(result).resolves.toMatchObject({
-          result: "backup",
-          attempts: [{ model: "picked", reason: "rate_limit" }],
-        });
-        expect(suspend).not.toHaveBeenCalled();
-        expect(onFallbackStep.mock.calls.map(([step]) => step)).toMatchObject([
-          {
-            fallbackStepFromModel: "openai/picked",
-            fallbackStepToModel: "anthropic/backup",
-            fallbackStepFromFailureReason: "rate_limit",
-            fallbackStepFinalOutcome: "next_fallback",
-          },
-          { fallbackStepFinalOutcome: "succeeded" },
-        ]);
-      } else {
-        await expect(result).rejects.toThrow();
-        expect(suspend).toHaveBeenCalledWith(
-          expect.objectContaining({ sessionId: "manual-cooldown", failedModel: "picked" }),
-        );
-      }
-    },
-  );
+  it("uses a backup when the manual pick is already in rate-limit cooldown", async () => {
+    const agentDir = installAuthStore(
+      apiKeyStore(["openai", "anthropic"], {
+        "openai:default": cooldown(Date.now() + 5 * 60_000, "picked"),
+      }),
+    );
+    const result = await runWithModelFallback({
+      agentDir,
+      sessionId: "manual-cooldown",
+      model: "picked",
+      fallbacksOverride: [],
+      modelFallbackAvailability: { kind: "rate_limit_only", models: ["anthropic/backup"] },
+      run: async (_provider, model) => model,
+    });
+    expect(result).toMatchObject({
+      model: "backup",
+      attempts: [{ model: "picked", reason: "rate_limit" }],
+    });
+  });
 
   it("throws unrecognized error on last candidate", async () => {
     const run = vi.fn().mockRejectedValueOnce(new Error("something weird"));

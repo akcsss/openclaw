@@ -35,7 +35,6 @@ import { enqueueFollowupRun } from "./queue/enqueue.js";
 import { getFollowupQueue } from "./queue/state.js";
 import * as followupAdmission from "./reply-agent-turn-preparation.js";
 import { incrementCompactionCount } from "./session-updates.js";
-import { createMockTypingController } from "./test-helpers.js";
 
 const tempDirs = useAutoCleanupTempDirTracker(afterEach);
 const turnUsage = Object.freeze({ input: 120, output: 8 });
@@ -62,98 +61,54 @@ async function createFixture(
 
 type Fixture = Awaited<ReturnType<typeof createFixture>>;
 
-it.each(["manual", "newer choice", "default"] as const)(
-  "admits the queued selection after a fallback: %s",
-  async (mode) => {
-    const fixture = await createFixture();
-    const { context } = fixture;
-    const key = context.sessionKey!;
-    const picked = context.followupRun.run.model;
-    const manual = mode !== "default";
-    const cfg = context.cfg;
-    cfg.agents = {
-      defaults: {
-        model: {
-          primary: `openai/${manual ? "ordinary" : picked}`,
-          fallbacks: ["openai/backup"],
-        },
-      },
-    };
-    const models = cfg.models!.providers!.openai!.models;
-    for (const id of ["ordinary", "backup", "newer-choice"]) {
-      models.push({ ...models[0]!, id });
+it.each(["unchanged", "newer choice"])("preserves the queued manual pick: %s", async (mode) => {
+  const fixture = await createFixture();
+  const { context } = fixture;
+  const key = context.sessionKey!;
+  const run = context.followupRun.run;
+  const picked = run.model;
+  context.cfg.agents = {
+    defaults: { model: { primary: "openai/ordinary", fallbacks: ["openai/backup"] } },
+  };
+  Object.assign(run, {
+    agentId: "main",
+    hasSessionModelOverride: true,
+    modelOverrideSource: "user",
+  });
+  const entry = await fixture.patch({
+    providerOverride: "openai",
+    modelOverride: picked,
+    modelOverrideSource: "user",
+  });
+  Object.assign(context.activeSessionEntry!, entry);
+  const pending = createQueueTestRun({ prompt: "Next question" }, { ...run });
+  const policy = { mode: "followup" as const, debounceMs: 0 };
+  setRuntimeConfigSnapshot(context.cfg);
+  try {
+    expect(
+      enqueueFollowupRun(key, pending, policy, "none", undefined, false, {
+        storePath: database.storePath,
+      }),
+    ).toBe(true);
+    if (mode === "newer choice") {
+      pending.run.model = "newer-choice";
+      await fixture.patch({ modelOverride: "newer-choice" });
     }
-    Object.assign(context.followupRun.run, {
-      agentId: "main",
-      requestedRouteResolution: "resolved",
-      hasSessionModelOverride: manual,
-      modelOverrideSource: manual ? "user" : undefined,
-    });
-    if (manual) {
-      const entry = await fixture.patch({
-        providerOverride: "openai",
-        modelOverride: picked,
-        modelOverrideSource: "user",
-      });
-      Object.assign(context.activeSessionEntry!, entry);
-    }
-    const pending = createQueueTestRun({ prompt: "Next question" }, { ...context.followupRun.run });
-    setRuntimeConfigSnapshot(cfg);
-    try {
-      expect(
-        enqueueFollowupRun(
-          key,
-          pending,
-          { mode: "followup", debounceMs: 0 },
-          "none",
-          undefined,
-          false,
-          { storePath: database.storePath },
-        ),
-      ).toBe(true);
-      if (mode === "newer choice") {
-        pending.run.model = "newer-choice";
-        await fixture.patch({ modelOverride: "newer-choice" });
-      }
-      context.execution.resolved = { provider: "openai", model: "backup" };
-      context.execution.fallback.attempts = [
-        { provider: "openai", model: picked, reason: "rate_limit", error: "429 Too Many Requests" },
-      ];
-      await withAccountingProvider(() =>
-        fixture.account("followup", { provider: "openai", model: "backup", usage: turnUsage }),
-      );
-      const queued = getFollowupQueue(key, { mode: "followup" }).items[0]!;
-      const expected = mode === "newer choice" ? "newer-choice" : manual ? picked : "backup";
-      expect(fixture.read()?.modelOverride).toBe(manual ? expected : undefined);
-      context.replyOperation.complete();
-      await context.replyOperation.ownerSettlement;
-      const prepared = await followupAdmission.prepareReplyAgentTurn({
-        queued,
-        defaults: {
-          sessionKey: key,
-          storePath: database.storePath,
-          sessionEntry: fixture.read(),
-          sessionStore: { [key]: fixture.read()! },
-          defaultModel: picked,
-          typing: createMockTypingController(),
-          typingMode: "never",
-        },
-      });
-      expect(prepared.kind).toBe("admitted");
-      if (prepared.kind === "admitted") {
-        operations.push(prepared.turn.operation);
-        try {
-          expect(prepared.turn.queued.run.model).toBe(expected);
-        } finally {
-          await prepared.turn.releaseSourceAdmission?.();
-        }
-      }
-    } finally {
-      clearSessionQueues([key], "reset");
-      clearRuntimeConfigSnapshot();
-    }
-  },
-);
+    context.execution.resolved = { provider: "openai", model: "backup" };
+    context.execution.fallback.attempts = [
+      { provider: "openai", model: picked, reason: "rate_limit", error: "429 Too Many Requests" },
+    ];
+    await withAccountingProvider(() =>
+      fixture.account("followup", { provider: "openai", model: "backup", usage: turnUsage }),
+    );
+    const expected = mode === "newer choice" ? "newer-choice" : picked;
+    expect(getFollowupQueue(key, policy).items[0]?.run.model).toBe(expected);
+    expect(fixture.read()?.modelOverride).toBe(expected);
+  } finally {
+    clearSessionQueues([key], "reset");
+    clearRuntimeConfigSnapshot();
+  }
+});
 
 function setTerminalReply(
   { context }: Fixture,

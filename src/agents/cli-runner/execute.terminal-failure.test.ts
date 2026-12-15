@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { buildPreparedCliRunContext } from "../cli-runner.test-helpers.js";
+import { hasModelFallbackStop } from "../failover-error.js";
 import { runWithModelFallback } from "../model-fallback-runner.js";
 import { executePreparedCliRun } from "./execute.js";
 import {
@@ -14,168 +15,50 @@ afterEach(() => {
 });
 
 const prefixedError = 'API Error: 429 {"type":"error","message":"Request failed"}';
+const manual = { kind: "rate_limit_only" as const, models: ["anthropic/backup"] };
+
+function failingCli(stdout: string, stderr: string, exitCode = 1) {
+  const context = buildPreparedCliRunContext({
+    model: "picked",
+    backend: { output: "json", systemPromptFileArg: undefined },
+  });
+  context.backendResolved.bundleMcp = false;
+  context.params.modelFallbackAvailability = manual;
+  supervisorSpawnMock.mockResolvedValueOnce(
+    createManagedRun({ ...createSuccessfulProcessExit(), exitCode, stdout, stderr }),
+  );
+  return context;
+}
+
+const execute = wrapPreparedCliRunWithTestAdmission(executePreparedCliRun);
 
 it.each([
-  ...(["exit", "structured output"] as const).flatMap((mode) => [
-    {
-      mode,
-      errorText: 'API Error: 429 {"error":{"message":"Request failed"}}',
-      limited: true,
-    },
-    {
-      mode,
-      errorText: "Rate limit reached. Please try again in 2s.",
-      limited: true,
-      resetAfterMs: 2_000,
-    },
-    {
-      mode,
-      errorText: "Failed to load rate limit configuration. Please try again in 2s.",
-      limited: false,
-    },
-  ]),
-  {
-    mode: "JSON stdout prefix" as const,
-    errorText: prefixedError,
-    stdout: prefixedError,
-    diagnostic: "",
-    limited: true,
-  },
-  {
-    mode: "JSON empty result" as const,
-    stdout: JSON.stringify({ type: "result", is_error: true }),
-    errorText: "429 Too Many Requests",
-    limited: true,
-  },
-  {
-    mode: "mixed output" as const,
-    errorText: 'API Error: 429 {"error":{"message":"Request failed"}}',
-    limited: true,
-  },
-  {
-    mode: "mixed zero" as const,
-    errorText: "429 Too Many Requests",
-    exitCode: 0,
-    limited: true,
-  },
-  {
-    mode: "mixed zero JSON" as const,
-    errorText: "429 Too Many Requests",
-    diagnostic: JSON.stringify({ status: 429, message: "429 Too Many Requests" }),
-    exitCode: 0,
-    limited: true,
-  },
-  {
-    mode: "structured output" as const,
-    errorText: "Request failed",
-    status: 429,
-    limited: true,
-  },
-  {
-    mode: "nested output" as const,
-    errorText: "429 Too Many Requests",
-    limited: true,
-  },
-  {
-    mode: "structured exit" as const,
-    errorText: "Rate limit reached. Please try again in 2s.",
-    status: 429,
-    resetAfterMs: 2_000,
-    limited: true,
-  },
-  {
-    mode: "structured exit" as const,
-    errorText: "Failed to load rate limit configuration. Please try again in 2s.",
-    limited: false,
-  },
-])(
-  "only activates a manual backup for a rate limit on $mode: $errorText",
-  async ({ mode, errorText, limited, ...reset }) => {
-    const resetAfterMs = "resetAfterMs" in reset ? reset.resetAfterMs : undefined;
-    const now = 1_700_000_000_000;
-    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
-    const context = buildPreparedCliRunContext({
-      model: "picked",
-      backend: {
-        output: "stdout" in reset ? "json" : "jsonl",
-        systemPromptFileArg: undefined,
-      },
-    });
-    context.backendResolved.bundleMcp = false;
-    supervisorSpawnMock.mockResolvedValueOnce(
-      createManagedRun({
-        ...createSuccessfulProcessExit(),
-        exitCode:
-          ("exitCode" in reset ? reset.exitCode : undefined) ??
-          (mode === "structured output" ? 0 : 1),
-        stderr:
-          mode === "structured output" || mode === "structured exit"
-            ? ""
-            : (("diagnostic" in reset ? reset.diagnostic : undefined) ?? errorText),
-        stdout:
-          ("stdout" in reset ? reset.stdout : undefined) ??
-          (mode === "exit"
-            ? ""
-            : JSON.stringify({
-                type: "result",
-                is_error: true,
-                ...("status" in reset ? { status: reset.status } : {}),
-                ...(mode === "nested output"
-                  ? { error: { message: "Request failed" } }
-                  : { errors: [mode.startsWith("mixed") ? "Request failed" : errorText] }),
-              }) + "\n"),
-      }),
-    );
-    let failure: unknown;
-    const attempted: string[] = [];
-    try {
-      const result = runWithModelFallback({
-        cfg: undefined,
-        provider: "claude-cli",
-        model: "picked",
-        manifestPlugins: [],
-        skipAuthProfileRuntime: true,
-        modelFallbackAvailability: { kind: "rate_limit_only", models: ["anthropic/backup"] },
-        run: async (_provider, model) => {
-          attempted.push(model);
-          if (model === "backup") {
-            return { text: "Backup response" };
-          }
-          try {
-            return await wrapPreparedCliRunWithTestAdmission(executePreparedCliRun)(context);
-          } catch (error) {
-            failure = error;
-            throw error;
-          }
-        },
-      });
-      if (limited) {
-        await expect(result).resolves.toMatchObject({
-          model: "backup",
-          result: { text: "Backup response" },
-        });
-        expect(attempted).toEqual(["picked", "backup"]);
-        expect(failure).toMatchObject({
-          reason: "rate_limit",
-          status: 429,
-          rawError: errorText,
-          rateLimitResetAt: resetAfterMs === undefined ? undefined : now + resetAfterMs,
-        });
-      } else {
-        await expect(result).rejects.toThrow(errorText);
-        expect(attempted).toEqual(["picked"]);
-        expect(failure).toMatchObject({
-          reason: "unknown",
-          code: undefined,
-          status: undefined,
-          rateLimitResetAt: undefined,
-        });
-      }
-    } finally {
-      clock.mockRestore();
-    }
-  },
-);
+  ["stdout prefix", prefixedError, "", 1],
+  ["empty result", '{"type":"result","is_error":true}', "429 Too Many Requests", 1],
+  ["stderr prefix", "", prefixedError, 1],
+  ["structured status", '{"type":"error","status":429,"message":"Request failed"}', "", 0],
+] as const)("uses a manual backup for a CLI 429 from %s", async (_, stdout, stderr, exitCode) => {
+  const context = failingCli(stdout, stderr, exitCode);
+  const result = await runWithModelFallback({
+    cfg: undefined,
+    provider: "claude-cli",
+    model: "picked",
+    manifestPlugins: [],
+    skipAuthProfileRuntime: true,
+    modelFallbackAvailability: manual,
+    run: async (_provider, model) =>
+      model === "backup" ? { text: "Recovered" } : execute(context),
+  });
+  expect(result).toMatchObject({ model: "backup", attempts: [{ reason: "rate_limit" }] });
+});
+
+it("stops manual replay when JSON cannot report native tool calls", async () => {
+  const context = failingCli("", "429 Too Many Requests");
+  context.backendResolved.nativeToolMode = "always-on";
+  const error = await execute(context).catch((err: unknown) => err);
+  expect(error).toMatchObject({ reason: "rate_limit" });
+  expect(hasModelFallbackStop(error)).toBe(true);
+});
 
 it("records a CLI terminal stop before backend error classification can replace it", async () => {
   const context = buildPreparedCliRunContext({

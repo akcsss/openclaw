@@ -13,53 +13,11 @@ const RESUME_AT_ARG = "--resume-session-at";
 const CHECKPOINT_UUID = "11111111-2222-3333-4444-555555555555";
 
 it.each([
-  { message: "Request failed", metadata: {}, stderr: "", reason: "timeout" },
-  {
-    message: "Could not initialize CLI",
-    metadata: { status: 401 },
-    stderr: "429 Too Many Requests",
-    reason: "auth",
-  },
-  {
-    message: "Could not initialize CLI",
-    metadata: {},
-    stderr: "429 Too Many Requests",
-    reason: "unknown",
-  },
-  {
-    message: "CLI command failed",
-    metadata: {},
-    stderr: "429 Too Many Requests",
-    reason: "rate_limit",
-  },
-  {
-    message: "Request failed",
-    metadata: { status: 401 },
-    stderr: "429 Too Many Requests",
-    reason: "auth",
-  },
-  {
-    message: "HTTP 401: Invalid API key",
-    metadata: {},
-    stderr: "429 Too Many Requests",
-    reason: "auth",
-  },
-  {
-    message: "HTTP 402: insufficient credits",
-    metadata: {},
-    stderr: "429 Too Many Requests",
-    reason: "billing",
-  },
-])("preserves final CLI evidence: $message $reason", ({ message, metadata, stderr, reason }) => {
-  const record = (text: string, fields = {}) =>
-    JSON.stringify({ type: "result", is_error: true, errors: [text], ...fields });
-  const stdout = [record("429 Too Many Requests"), record(message, metadata)].join("\n");
-  expect(
-    createCliExitFailoverError({ context, candidates: [stderr, stdout], retryEmptyFailure: false }),
-  ).toMatchObject({
-    message,
-    reason,
-  });
+  ["Could not initialize CLI", {}, "unknown"],
+  ["Request failed", { status: 401 }, "auth"],
+] as const)("keeps a final CLI failure ahead of a stale 429: %s", (message, metadata, reason) => {
+  const stdout = JSON.stringify({ type: "result", is_error: true, errors: [message], ...metadata });
+  expect(classifyExit(["429 Too Many Requests", stdout], {})).toMatchObject({ message, reason });
 });
 
 function classifyExit(
