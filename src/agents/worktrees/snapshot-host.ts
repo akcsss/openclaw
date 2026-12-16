@@ -6,6 +6,7 @@ import { resolveStateDir } from "../../config/paths.js";
 import { formatErrorMessage, hasErrnoCode } from "../../infra/errors.js";
 import { withContentGitSlot } from "../../infra/git-content-budget.js";
 import { runGitWorkerOperation } from "../../infra/git-worker.js";
+import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { withWorktreeMutationLease, type WorktreeAllocationGuard } from "./allocation.js";
 import type { WorktreeGitPolicy } from "./checkout-git-config.js";
 import { removeUnusedEmptyWorktreeSource } from "./empty-source.js";
@@ -34,6 +35,8 @@ import type {
   RetireManagedWorktreeSnapshotParams,
   WorktreeWorkerAuthority,
 } from "./types.js";
+
+const log = createSubsystemLogger("agents/worktrees");
 
 export async function captureManagedWorktreeSnapshot(params: {
   record: ManagedWorktreeRecord;
@@ -437,9 +440,10 @@ async function retireManagedWorktreeSnapshot(params: {
       signal,
       commitGuard,
     });
-    const failure = cleanup.branches.find((branch) => branch.outcome === "failed");
-    if (failure) {
-      throw new Error(`Managed branch cleanup failed for ${failure.branch}: ${failure.reason}`);
+    // Branch deletion is housekeeping: a failure here still retires the snapshot. When this was the
+    // repository's last record, no later orphan pass rediscovers the branch; it stays until removed manually.
+    for (const failure of cleanup.branches.filter((branch) => branch.outcome === "failed")) {
+      log.warn(`managed branch cleanup skipped for ${failure.branch}: ${failure.reason}`);
     }
   };
   if (params.expected) {

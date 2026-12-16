@@ -73,10 +73,7 @@ export async function deferFailedWorktreeRemoval(params: {
     return undefined;
   }
   const attempts = Math.min(params.previousAttempts + 1, Number.MAX_SAFE_INTEGER);
-  const terminal =
-    params.stage === "nested-repository" ||
-    (attempts >= 3 &&
-      (params.stage === "repository-corrupt" || params.stage === "permission-denied"));
+  const terminal = params.stage === "nested-repository";
   const retry: WorktreeRemovalDeferral = {
     stage: params.stage,
     elapsedMs: params.elapsedMs,
