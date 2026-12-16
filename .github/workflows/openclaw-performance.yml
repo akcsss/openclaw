@@ -14,17 +14,18 @@ jobs:
     timeout-minutes: 40
     env:
       BASELINE: be76f332ad5b0af2cba3f67208dc5d976a2fb389
-      CANDIDATE: bc6eb53dd17db4e7fbb8b44110ec88aa13069963
+      CANDIDATE: 1374d0c26841ff507c953c5810839c8358974781
       OWNER: src/update/gateway-trial.ts
       OBSERVER: src/gateway/stale-install.ts
       REGRESSION: src/update/gateway-trial.test.ts
+      PLUGINS: src/update/plugins.test.ts
       NO_COLOR: '1'
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
     steps:
       - name: Check out the candidate and its baseline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: bc6eb53dd17db4e7fbb8b44110ec88aa13069963
+          ref: 1374d0c26841ff507c953c5810839c8358974781
           fetch-depth: 2
           persist-credentials: false
 
@@ -34,7 +35,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
           test "$(git rev-parse HEAD^)" = "$BASELINE"
-          printf '%s\n' "$OWNER" "$OBSERVER" "$REGRESSION" | sort > "$RUNNER_TEMP/expected"
+          printf '%s\n' "$OWNER" "$OBSERVER" "$REGRESSION" "$PLUGINS" | sort > "$RUNNER_TEMP/expected"
           git diff --name-only "$BASELINE" "$CANDIDATE" | sort > "$RUNNER_TEMP/changed"
           diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/changed"
 
@@ -70,19 +71,19 @@ jobs:
           assert re.search(r"1 failed\s*\|\s*1 passed", log), "expected one failed overlap case and one passing sequential case"
           PY
 
-      - name: Run both affected owner suites on the candidate
+      - name: Run the affected owner suites on the candidate
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           git restore --source="$CANDIDATE" --worktree -- "$OWNER" "$OBSERVER"
           git diff --exit-code "$CANDIDATE"
-          pnpm test "$REGRESSION" src/gateway/stale-install.test.ts --maxWorkers=1 --reporter=verbose
+          pnpm test "$REGRESSION" "$PLUGINS" src/gateway/stale-install.test.ts --maxWorkers=1 --reporter=verbose
 
-      - name: Check formatting and lint on the three files
+      - name: Check formatting and lint on the four files
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
-          pnpm exec oxfmt --check "$OWNER" "$OBSERVER" "$REGRESSION"
-          node scripts/run-oxlint.mjs "$OWNER" "$OBSERVER" "$REGRESSION"
+          pnpm exec oxfmt --check "$OWNER" "$OBSERVER" "$REGRESSION" "$PLUGINS"
+          node scripts/run-oxlint.mjs "$OWNER" "$OBSERVER" "$REGRESSION" "$PLUGINS"
