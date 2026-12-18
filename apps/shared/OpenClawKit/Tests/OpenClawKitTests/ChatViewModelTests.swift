@@ -7344,6 +7344,25 @@ struct ChatViewModelTests {
         #expect(await MainActor.run { vm.messages.contains(where: { $0.role == "assistant" }) })
     }
 
+    @Test func `run error arriving after a sequence gap still reaches the user`() async throws {
+        let (transport, vm) = await makeViewModel(
+            historyResponses: [historyPayload(), historyPayload(), historyPayload()],
+            sendMessageStatus: "pending")
+        try await loadAndWaitBootstrap(vm: vm)
+
+        let send = try #require(await sendUserMessage(vm))
+        await send.value
+        let runId = try await waitForLastSentRunId(transport)
+        // The gap releases the run; its history read does not list it as in flight.
+        await vm.handleTransportEvent(.seqGap)?.value
+        #expect(await MainActor.run { vm.pendingRunCount == 0 && vm.errorText == nil })
+
+        let refresh = await vm.handleTransportEvent(.chat(OpenClawChatEventPayload(
+            runId: runId, sessionKey: "main", state: "error", message: nil, errorMessage: "Provider failed")))
+        await refresh?.value
+        #expect(await MainActor.run { vm.errorText == "Couldn’t finish the reply." })
+    }
+
     @Test func `surfaces assistant error message after own run refresh`() async throws {
         let now = Date().timeIntervalSince1970 * 1000
         let history1 = historyPayload()
