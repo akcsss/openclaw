@@ -26,6 +26,7 @@ import {
   formatReplayToolResults,
 } from "./providers/tool-result-text.js";
 import type { ResolvedOpenAICompletionsCompat } from "./transports/openai-completions-compat.js";
+import { observesStreamedReasoning } from "./transports/openai-completions-reasoning-replay.js";
 import { replayCompletionsToolCall } from "./transports/openai-completions-replay.js";
 import {
   isRuntimeContextMessage,
@@ -239,9 +240,21 @@ export function convertMessages(
           if (model.provider === "opencode-go" && signature === "reasoning") {
             signature = "reasoning_content";
           }
-          if (signature && signature.length > 0) {
-            (assistantMsg as typeof assistantMsg & Record<string, unknown>)[signature] =
-              nonEmptyThinkingBlocks.map((block) => block.thinking).join("\n");
+          const observed = !opaque && observesStreamedReasoning(model);
+          const thinking = msg.content.filter((block) => block.type === "thinking");
+          const fields = observed
+            ? [...new Set(thinking.map((block) => block.thinkingSignature))]
+            : [signature];
+          for (const field of fields) {
+            const value = observed
+              ? thinking
+                  .filter((block) => block.thinkingSignature === field)
+                  .map((block) => block.thinking)
+                  .join("")
+              : nonEmptyThinkingBlocks.map((block) => block.thinking).join("\n");
+            if (field && (!observed || value.trim())) {
+              (assistantMsg as typeof assistantMsg & Record<string, unknown>)[field] = value;
+            }
           }
         }
       }
