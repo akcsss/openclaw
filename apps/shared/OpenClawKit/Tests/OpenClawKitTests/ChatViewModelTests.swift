@@ -4994,6 +4994,16 @@ struct ChatViewModelTests {
         #expect(await MainActor.run { vm.pendingRunCount } == 1)
     }
 
+    @Test @MainActor func `sequence gap keeps a settled run failure visible until reconnect`() async throws {
+        let (_, vm) = await makeViewModel(historyResponses: [historyPayload(), historyPayload(), historyPayload()])
+        try await loadAndWaitBootstrap(vm: vm)
+        vm.errorText = "Couldn’t finish the reply."
+        await vm.handleTransportEvent(.seqGap)?.value
+        #expect(vm.errorText == "Couldn’t finish the reply.")
+        await vm.handleTransportEvent(.reconnected)?.value
+        #expect(vm.errorText == nil)
+    }
+
     @Test @MainActor func `sequence gap re-adopts active run from history`() async throws {
         let initialHistory = historyPayload()
         let recoveredHistory = historyPayload(

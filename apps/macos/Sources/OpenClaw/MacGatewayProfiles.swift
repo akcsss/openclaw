@@ -555,8 +555,18 @@ actor MacGatewayProfileStore {
             browserSession: browserSession)
     }
 
+    /// Test processes keep the registry in process memory, keyed like the Keychain item: the
+    /// login Keychain is the operator's state, and test binaries raise Keychain dialogs.
+    private static let testRegistry: LockIsolated<[String: Data]>? =
+        ProcessInfo.processInfo.isRunningTests ? LockIsolated([:]) : nil
+
     private func loadRegistry() throws -> Registry {
         if let cachedRegistry { return cachedRegistry }
+        if let testRegistry = Self.testRegistry {
+            let registry = try testRegistry.value[Self.service].map(Self.decodeRegistry) ?? Registry()
+            self.cachedRegistry = registry
+            return registry
+        }
         var query = Self.registryQuery
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -592,6 +602,11 @@ actor MacGatewayProfileStore {
 
     private func saveRegistry(_ registry: Registry) throws {
         let data = try JSONEncoder().encode(registry)
+        if let testRegistry = Self.testRegistry {
+            testRegistry.withValue { $0[Self.service] = data }
+            self.cachedRegistry = registry
+            return
+        }
         let query = Self.registryQuery
         let update = self.keychainAccess.perform {
             SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)

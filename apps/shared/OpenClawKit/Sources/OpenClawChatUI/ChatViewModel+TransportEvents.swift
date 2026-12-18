@@ -88,6 +88,8 @@ extension OpenClawChatViewModel {
                 self.questionAttentionOwnerID = UUID()
                 self.outboxRestoreEvidence.connectionHistoryFloor = self.lastIssuedHistoryRequestID
                 self.applyProgressCard(nil)
+                // A gap keeps its connection, so a settled run failure stays visible.
+                self.errorText = nil
             default: break
             }
             // Apple transports publish replacement sockets through either event.
@@ -98,7 +100,6 @@ extension OpenClawChatViewModel {
             self.pullRequestWatch.key = nil
             self.modelAvailabilityIsSessionScoped = false
             self.invalidateComposerCapabilities()
-            self.errorText = nil
             self.swarmEnabled = false
             self.resetSwarmProgress()
             self.invalidateHistoryAfterTransportEvent(evt)
