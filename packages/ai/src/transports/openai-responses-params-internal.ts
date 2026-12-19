@@ -17,7 +17,6 @@ import { resolveOpenAIResponsesTextFormat } from "../providers/openai-response-f
 import { resolveOpenAIResponsesCacheRetention } from "../providers/openai-responses-cache-retention.js";
 import { prepareResponsesTools } from "../providers/openai-responses-tools.js";
 import { reconcileOpenAIResponsesToolChoice } from "../providers/openai-tool-projection.js";
-import { resolveOpenAIStrictToolSetting } from "../providers/openai-tool-schema.js";
 import { hasResponsesWebSearchTool } from "../providers/openai-web-search-tools.js";
 import { clampMaxTokensToModel } from "../providers/simple-options.js";
 import { prepareSystemPrompt } from "../utils/system-prompt-cache-boundary.js";
@@ -315,10 +314,8 @@ export function buildOpenAIResponsesParams(
   }
   if (context.tools) {
     const tools = context.tools;
-    const strict = resolveOpenAIStrictToolSetting(compat);
     const { projection, tools: converted } = prepareResponsesTools(
       tools,
-      strict,
       model,
       conversion.mutableInput,
     );

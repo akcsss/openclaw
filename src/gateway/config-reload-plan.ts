@@ -201,6 +201,7 @@ const CORE_RELOAD_POLICIES: ReloadPolicy[] = [
       "gateway.nodes.browser",
       "gateway.nodes.pairing",
       "gateway.nodes.commands",
+      "gateway.nodes.ssh",
       "gateway.nodes.pluginTools.enabled",
       "gateway.nodes.allowSkills",
       "gateway.push.apns.relay",

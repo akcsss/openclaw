@@ -4,6 +4,10 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveMediaBuffer } from "../../media/store.js";
 import { runCommandWithTimeout } from "../../process/exec.js";
+import {
+  buildPersistedUserTurnMessage,
+  createUserTurnTranscriptRecorder,
+} from "../../sessions/user-turn-transcript.js";
 import type { WorkerWorkspaceCommand } from "./tunnel-contract.js";
 import { prepareWorkerTurnAttachments } from "./worker-turn-attachments.js";
 
@@ -45,6 +49,28 @@ describe("cloud attachment transfer confinement", () => {
       tunnel: { runWorkspaceCommand },
       assertCurrent,
     });
+
+  it("keeps native recordings out of current and persisted worker transfers", async () => {
+    const runWorkspaceCommand = vi.fn();
+    const clip = { path: originalPath, contentType: "audio/wav", nativeAudio: true };
+    await expect(prepare(runWorkspaceCommand, [clip])).rejects.toThrow(/recording.*Gateway/i);
+    const message = buildPersistedUserTurnMessage({ text: "Listen", media: [clip] });
+    await expect(
+      prepareWorkerTurnAttachments({
+        turn: {
+          timeoutMs: 5000,
+          userTurnTranscriptRecorder: createUserTurnTranscriptRecorder({
+            message,
+            target: () => undefined,
+          }),
+        },
+        remoteWorkspaceDir: remote,
+        tunnel: { runWorkspaceCommand },
+        assertCurrent: () => {},
+      }),
+    ).rejects.toThrow(/recording.*Gateway/i);
+    expect(runWorkspaceCommand).not.toHaveBeenCalled();
+  });
 
   it("removes incomplete files after a checksum failure without changing other workspace files", async () => {
     await fs.writeFile(path.join(remote, "keep.txt"), "remote edits");
