@@ -2,6 +2,7 @@ import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MediaFact } from "../../media/media-facts.js";
 import { saveMediaBuffer } from "../../media/store.js";
 import { runCommandWithTimeout } from "../../process/exec.js";
 import {
@@ -52,7 +53,7 @@ describe("cloud attachment transfer confinement", () => {
 
   it("keeps native recordings out of current and persisted worker transfers", async () => {
     const runWorkspaceCommand = vi.fn();
-    const clip = { path: originalPath, contentType: "audio/wav", nativeAudio: true };
+    const clip: MediaFact = { path: originalPath, contentType: "audio/wav", nativeAudio: true };
     await expect(prepare(runWorkspaceCommand, [clip])).rejects.toThrow(/recording.*Gateway/i);
     const message = buildPersistedUserTurnMessage({ text: "Listen", media: [clip] });
     await expect(
