@@ -59,9 +59,6 @@ export function reconcileNativeToolPreambles(
   const current: string[] = [];
   for (const [index, message] of messages.entries()) {
     const identity = readSessionMessageIdentity(message);
-    if (!interval && identity?.role === "user") {
-      imported.clear();
-    }
     if (
       asOptionalRecord(message)?.provider !== "claude-cli" ||
       !identity?.isImported ||

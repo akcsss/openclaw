@@ -277,6 +277,7 @@ it.each([
   "retired",
   "same note",
   "prior user",
+  "queued",
   "split",
   "tool result",
 ])("shows each native progress note once across history pages (%s)", async (mode) => {
@@ -296,7 +297,10 @@ it.each([
     __openclaw: {
       id,
       runId:
-        mode === "unanchored" || mode === "prior user" || mode === "tool result"
+        mode === "queued" ||
+        mode === "unanchored" ||
+        mode === "prior user" ||
+        mode === "tool result"
           ? undefined
           : runId,
       importedFrom: "claude-cli",
@@ -324,6 +328,9 @@ it.each([
       __openclaw: { id: "result", runId, importedFrom: "claude-cli" },
     });
     rows.unshift(message("user", "Check the colors.", { id: "input", runId }));
+  }
+  if (mode === "queued") {
+    rows.splice(-2, 0, message("user", "Next request.", { id: "queued", runId: "next" }));
   }
   const request = vi.fn();
   const { pane, state } = createNativeShowEarlierPane(request);
@@ -393,6 +400,9 @@ it.each([
     expect(output.filter((text) => text === notes[0])).toHaveLength(3);
   } else {
     const expected = [...notes, notes[0]];
+    if (mode === "queued") {
+      expected.splice(2, 0, "Next request.");
+    }
     if (split) {
       expected.splice(1, 0, "Inspect the label.");
     }
