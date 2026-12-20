@@ -19,6 +19,7 @@ import {
 } from "./chat-automation-projection-loader.ts";
 import { captureChatConnectionOwner } from "./chat-connection-owner.ts";
 import type { ChatHistoryPagination } from "./chat-history-pagination.ts";
+import { reconcileNativeToolPreambles } from "./chat-history-progress.ts";
 import {
   CHAT_HISTORY_OLDER_PAGE_LIMIT,
   captureOlderHistoryWindow,
@@ -308,6 +309,9 @@ async function applyOlderHistoryPage({
   const previousCount = state.chatMessages.length;
   publishChatSessionProjectionMessages(state, next);
   const grew = state.chatMessages.length > previousCount;
+  if (grew && state.chatRunId) {
+    reconcileNativeToolPreambles(state, state.chatRunId);
+  }
   state.chatHistoryPagination = nextPagination;
   commitCurrentChatHistorySnapshot(state);
   scheduleChatScroll(state, false);

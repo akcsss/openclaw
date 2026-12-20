@@ -269,6 +269,66 @@ it("keeps the accepted steer and live tail visible while pane refresh is pending
   }
 });
 
+it.each([false, true])(
+  "shows each native progress note once across history pages (first start evicted: %s)",
+  async (evicted) => {
+    const runId = "active-read";
+    const notes = ["Checking amber.", "Checking cobalt."];
+    const imported = (id: string, content: unknown[]) => ({
+      role: "assistant",
+      provider: "claude-cli",
+      content,
+      __openclaw: { id, runId, importedFrom: "claude-cli", cliSessionId: "colors", externalId: id },
+    });
+    const rows = notes.flatMap((text, i) => [
+      imported(`note-${i}`, [{ type: "text", text }]),
+      imported(`call-${i}`, [{ type: "toolcall", id: `read-${i}`, name: "read" }]),
+    ]);
+    const request = vi.fn();
+    const { pane, state } = createNativeShowEarlierPane(request);
+    state.chatMessages = [];
+    const events = notes.map((_, i) =>
+      agentEvent(
+        runId,
+        i + 1,
+        "tool",
+        {
+          phase: "start",
+          name: "read",
+          toolCallId: `read-${i}`,
+          bufferEnd: notes.slice(0, i + 1).join("\n\n").length,
+        },
+        state.sessionKey,
+      ),
+    );
+    request
+      .mockResolvedValueOnce({
+        messages: rows.slice(2),
+        ...pagination(4, 2),
+        sessionInfo: {
+          key: state.sessionKey,
+          status: "running",
+          hasActiveRun: true,
+          activeRunIds: [runId],
+        },
+        inFlightRun: {
+          runId,
+          text: [...notes, notes[0]].join("\n\n"),
+          events: evicted ? events.slice(1) : events,
+        },
+      })
+      .mockResolvedValueOnce({ messages: rows.slice(0, 2), ...pagination() });
+    await loadChatHistory(state);
+    const visible = () => renderedText(state).filter(Boolean);
+    if (!evicted) {
+      expect.soft(visible().filter((text) => text === notes[1])).toHaveLength(1);
+    }
+    await pane.loadOlderMessages(false);
+    expect(state.chatMessages).toEqual(rows);
+    expect(visible()).toEqual([...notes, notes[0]]);
+  },
+);
+
 it("publishes older history with its own cursor after a sibling advances", async () => {
   const { pane, state } = historyPane(historyPage([1, 2], { sessionId: "session-id" }));
   state.chatMessagesBySession = new Map();
