@@ -42,7 +42,10 @@ export function reconcileNativeToolPreambles(
   if (!segments.some((part) => part.runId === runId && part.toolCallId && !part.persisted)) {
     return;
   }
-  const messages = state.chatMessages;
+  const messages = state.chatMessages.filter(
+    (message) =>
+      asOptionalRecord(message)?.role !== "user" || resolveMessageRole(message) !== "toolResult",
+  );
   const interval = knownStreamCausalInterval(messages, runId);
   const boundaries =
     starts ??
@@ -53,16 +56,9 @@ export function reconcileNativeToolPreambles(
     );
   const imported = new Map<string, string[]>();
   const preceding: string[] = [];
-  let hasLocalNote = false;
+  const current: string[] = [];
   for (const [index, message] of messages.entries()) {
     const identity = readSessionMessageIdentity(message);
-    if (
-      identity?.role === "user" &&
-      (!identity.runId || identity.runId === runId) &&
-      resolveMessageRole(message) === "toolResult"
-    ) {
-      continue;
-    }
     if (!interval && identity?.role === "user") {
       imported.clear();
     }
@@ -74,26 +70,28 @@ export function reconcileNativeToolPreambles(
       (!identity.runId && interval && (index < interval.start || index >= interval.end))
     ) {
       preceding.length = 0;
-      hasLocalNote = false;
+      current.length = 0;
       continue;
     }
     const text = extractText(message)?.trim();
     if (text) {
-      preceding.push(text);
-      hasLocalNote = true;
+      current.push(text);
     }
     const [call] = extractToolMessageRefs(message);
     if (!call) {
       continue;
     }
+    if (current.length) {
+      preceding.push(current.join("\n\n"));
+    }
     if (boundaries.has(call.id)) {
-      if (hasLocalNote) {
+      if (current.length) {
         imported.set(call.id, preceding.splice(0));
       } else {
         preceding.length = 0;
       }
     }
-    hasLocalNote = false;
+    current.length = 0;
   }
   if (!imported.size) {
     return;
