@@ -16,6 +16,23 @@ import { buildToolStreamIdentity, extractToolMessageRefs } from "./tool-stream-i
 import { bindTextBeforeRootTool } from "./tool-stream-preamble.ts";
 import { acceptsToolStreamSession } from "./tool-stream-status.ts";
 
+function matchesNativePreamble(saved: string[], text: string, keyed: boolean) {
+  if (keyed) {
+    return saved.at(-1) === text;
+  }
+  let remaining = text;
+  for (const note of saved.toReversed()) {
+    if (remaining === note) {
+      return true;
+    }
+    if (!remaining.endsWith("\n\n" + note)) {
+      return false;
+    }
+    remaining = remaining.slice(0, -note.length - 2);
+  }
+  return false;
+}
+
 export function reconcileNativeToolPreambles(
   state: ChatState,
   runId: string,
@@ -27,17 +44,14 @@ export function reconcileNativeToolPreambles(
   }
   const messages = state.chatMessages;
   const interval = knownStreamCausalInterval(messages, runId);
-  if (!interval && !starts?.size) {
-    return;
-  }
   const boundaries =
     starts ??
     new Set(
       segments.flatMap((part) =>
-        part.runId === runId && !part.itemId && part.toolCallId ? [part.toolCallId] : [],
+        part.runId === runId && part.toolCallId ? [part.toolCallId] : [],
       ),
     );
-  const imported = new Map<string, string>();
+  const imported = new Map<string, string[]>();
   const preceding: string[] = [];
   for (const [index, message] of messages.entries()) {
     const identity = readSessionMessageIdentity(message);
@@ -70,9 +84,8 @@ export function reconcileNativeToolPreambles(
       continue;
     }
     if (preceding.length) {
-      imported.set(call.id, preceding.join("\n\n"));
+      imported.set(call.id, preceding.splice(0));
     }
-    preceding.length = 0;
   }
   if (!imported.size) {
     return;
@@ -88,12 +101,11 @@ export function reconcileNativeToolPreambles(
     if (!itemId) {
       previous = advanceAccumulatedStreamText(previous, text);
     }
-    if (
-      part.persisted ||
-      !toolCallId ||
-      imported.get(toolCallId) !== note.trim() ||
-      (!starts && itemId)
-    ) {
+    const saved = toolCallId && imported.get(toolCallId);
+    if (part.persisted || !toolCallId || !saved) {
+      return [part];
+    }
+    if (!matchesNativePreamble(saved, note.trim(), Boolean(itemId))) {
       return [part];
     }
     imported.delete(toolCallId);

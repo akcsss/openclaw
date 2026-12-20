@@ -269,16 +269,24 @@ it("keeps the accepted steer and live tail visible while pane refresh is pending
   }
 });
 
-it.each([false, true])(
-  "shows each native progress note once across history pages (first start evicted: %s)",
-  async (evicted) => {
+it.each(["full", "evicted", "unanchored", "commentary", "retired"])(
+  "shows each native progress note once across history pages (%s)",
+  async (mode) => {
+    const commentary = mode === "commentary";
+    const retired = mode === "retired";
     const runId = "active-read";
-    const notes = ["Checking amber.", "Checking cobalt."];
+    const notes = ["Checking amber.", "Checking cobalt.", "Checking indigo."];
     const imported = (id: string, content: unknown[]) => ({
       role: "assistant",
       provider: "claude-cli",
       content,
-      __openclaw: { id, runId, importedFrom: "claude-cli", cliSessionId: "colors", externalId: id },
+      __openclaw: {
+        id,
+        runId: mode === "unanchored" ? undefined : runId,
+        importedFrom: "claude-cli",
+        cliSessionId: "colors",
+        externalId: id,
+      },
     });
     const rows = notes.flatMap((text, i) => [
       imported(`note-${i}`, [{ type: "text", text }]),
@@ -287,24 +295,43 @@ it.each([false, true])(
     const request = vi.fn();
     const { pane, state } = createNativeShowEarlierPane(request);
     state.chatMessages = [];
+    const buffered = commentary || retired ? notes.slice(1) : notes;
     const events = notes.map((_, i) =>
       agentEvent(
         runId,
-        i + 1,
+        i + 2,
         "tool",
         {
           phase: "start",
           name: "read",
           toolCallId: `read-${i}`,
-          bufferEnd: notes.slice(0, i + 1).join("\n\n").length,
+          bufferEnd:
+            commentary && !i
+              ? undefined
+              : notes.slice(retired || commentary ? 1 : 0, i + 1).join("\n\n").length,
         },
         state.sessionKey,
       ),
     );
+    if (mode === "evicted" || retired) {
+      events.shift();
+    }
+    if (commentary) {
+      events.unshift({
+        ...agentEvent(
+          runId,
+          1,
+          "item",
+          { kind: "preamble", itemId: "note", phase: "end", progressText: notes[0] },
+          state.sessionKey,
+        ),
+        ts: events[0].ts - 1,
+      });
+    }
     request
       .mockResolvedValueOnce({
-        messages: rows.slice(2),
-        ...pagination(4, 2),
+        messages: rows.slice(-2),
+        ...pagination(rows.length, 2),
         sessionInfo: {
           key: state.sessionKey,
           status: "running",
@@ -313,16 +340,14 @@ it.each([false, true])(
         },
         inFlightRun: {
           runId,
-          text: [...notes, notes[0]].join("\n\n"),
-          events: evicted ? events.slice(1) : events,
+          text: [...buffered, notes[0]].join("\n\n"),
+          events,
         },
       })
-      .mockResolvedValueOnce({ messages: rows.slice(0, 2), ...pagination() });
+      .mockResolvedValueOnce({ messages: rows.slice(0, -2), ...pagination(rows.length) });
     await loadChatHistory(state);
     const visible = () => renderedText(state).filter(Boolean);
-    if (!evicted) {
-      expect.soft(visible().filter((text) => text === notes[1])).toHaveLength(1);
-    }
+    expect.soft(visible().filter((text) => text === notes[2])).toHaveLength(1);
     await pane.loadOlderMessages(false);
     expect(state.chatMessages).toEqual(rows);
     expect(visible()).toEqual([...notes, notes[0]]);
