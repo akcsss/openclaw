@@ -53,17 +53,18 @@ export function reconcileNativeToolPreambles(
     );
   const imported = new Map<string, string[]>();
   const preceding: string[] = [];
+  let hasLocalNote = false;
   for (const [index, message] of messages.entries()) {
     const identity = readSessionMessageIdentity(message);
     if (
       identity?.role === "user" &&
-      identity.runId === runId &&
+      (!identity.runId || identity.runId === runId) &&
       resolveMessageRole(message) === "toolResult"
     ) {
       continue;
     }
     if (!interval && identity?.role === "user") {
-      break;
+      imported.clear();
     }
     if (
       asOptionalRecord(message)?.provider !== "claude-cli" ||
@@ -73,19 +74,26 @@ export function reconcileNativeToolPreambles(
       (!identity.runId && interval && (index < interval.start || index >= interval.end))
     ) {
       preceding.length = 0;
+      hasLocalNote = false;
       continue;
     }
     const text = extractText(message)?.trim();
     if (text) {
       preceding.push(text);
+      hasLocalNote = true;
     }
     const [call] = extractToolMessageRefs(message);
-    if (!call || !boundaries.has(call.id)) {
+    if (!call) {
       continue;
     }
-    if (preceding.length) {
-      imported.set(call.id, preceding.splice(0));
+    if (boundaries.has(call.id)) {
+      if (hasLocalNote) {
+        imported.set(call.id, preceding.splice(0));
+      } else {
+        preceding.length = 0;
+      }
     }
+    hasLocalNote = false;
   }
   if (!imported.size) {
     return;

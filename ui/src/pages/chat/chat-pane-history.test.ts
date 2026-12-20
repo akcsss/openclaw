@@ -269,29 +269,39 @@ it("keeps the accepted steer and live tail visible while pane refresh is pending
   }
 });
 
-it.each(["full", "evicted", "unanchored", "commentary", "retired"])(
+it.each(["full", "evicted", "unanchored", "commentary", "retired", "same note", "prior user"])(
   "shows each native progress note once across history pages (%s)",
   async (mode) => {
     const commentary = mode === "commentary";
-    const retired = mode === "retired";
+    const repeated = mode === "same note";
+    const retired = mode === "retired" || repeated;
     const runId = "active-read";
     const notes = ["Checking amber.", "Checking cobalt.", "Checking indigo."];
+    if (repeated) {
+      notes[1] = notes[0];
+    }
     const imported = (id: string, content: unknown[]) => ({
       role: "assistant",
       provider: "claude-cli",
       content,
       __openclaw: {
         id,
-        runId: mode === "unanchored" ? undefined : runId,
+        runId: mode === "unanchored" || mode === "prior user" ? undefined : runId,
         importedFrom: "claude-cli",
         cliSessionId: "colors",
         externalId: id,
       },
     });
-    const rows = notes.flatMap((text, i) => [
+    const rows: unknown[] = notes.flatMap((text, i) => [
       imported(`note-${i}`, [{ type: "text", text }]),
       imported(`call-${i}`, [{ type: "toolcall", id: `read-${i}`, name: "read" }]),
     ]);
+    if (repeated) {
+      rows.splice(2, 1);
+    }
+    if (mode === "prior user") {
+      rows.unshift(message("user", "Check the colors.", { id: "prior" }));
+    }
     const request = vi.fn();
     const { pane, state } = createNativeShowEarlierPane(request);
     state.chatMessages = [];
@@ -350,7 +360,12 @@ it.each(["full", "evicted", "unanchored", "commentary", "retired"])(
     expect.soft(visible().filter((text) => text === notes[2])).toHaveLength(1);
     await pane.loadOlderMessages(false);
     expect(state.chatMessages).toEqual(rows);
-    expect(visible()).toEqual([...notes, notes[0]]);
+    const output = visible();
+    if (repeated) {
+      expect(output.filter((text) => text === notes[0])).toHaveLength(3);
+    } else {
+      expect(output.slice(mode === "prior user" ? 1 : 0)).toEqual([...notes, notes[0]]);
+    }
   },
 );
 
