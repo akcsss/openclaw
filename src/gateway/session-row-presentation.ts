@@ -399,6 +399,7 @@ export function prepareProjectedSessionPresentation(
     opts: SessionsListParams,
     kind: "rows" | "selection" | "partitions" | "activity-facets",
     personalPins?: PersonalPinOrder,
+    searchIdentity?: string,
   ) => {
     const { source: _source, ifRowsRevision: _ifRowsRevision, ...query } = opts;
     if (kind !== "rows") {
@@ -422,14 +423,16 @@ export function prepareProjectedSessionPresentation(
       // oxlint-disable-next-line unicorn/no-array-sort -- Object.entries creates a private array.
       Object.entries(query).sort(([left], [right]) => left.localeCompare(right)),
       ...(kind === "activity-facets" ? [kind] : []),
+      ...(searchIdentity === undefined ? [] : [searchIdentity]),
     ]);
   };
   const listView = (
     opts: SessionsListParams,
     kind: "rows" | "selection" | "activity-facets",
     personalPins?: PersonalPinOrder,
+    searchIdentity?: string,
   ): SessionListView => {
-    const key = listViewKey(opts, kind, personalPins);
+    const key = listViewKey(opts, kind, personalPins, searchIdentity);
     return publicationState?.lists.get(key) ?? { key, refs: 0, bytes: 0, historyRefs: 0 };
   };
   const viewerFacts: Partial<GatewaySessionRow> = {};
@@ -899,16 +902,18 @@ export function prepareProjectedSessionPresentation(
       personalPins?: PersonalPinOrder,
       activityFacetRevision?: object,
       partitionsAvailable?: boolean,
+      // Computed only once the request can use the cache: it may build the model vocabulary.
+      readSearchIdentity?: () => string | undefined,
     ) {
-      if (
-        (opts.search && !opts.searchTitlesOnly) ||
-        opts.spawnedBy ||
-        opts.activeOnly ||
-        opts.activityPulseBoundaries
-      ) {
+      if (opts.spawnedBy || opts.activeOnly || opts.activityPulseBoundaries) {
         return select();
       }
-      const view = listView(opts, "selection", personalPins);
+      const searchIdentity =
+        opts.search && !opts.searchTitlesOnly ? readSearchIdentity?.() : undefined;
+      if (opts.search && !opts.searchTitlesOnly && searchIdentity === undefined) {
+        return select();
+      }
+      const view = listView(opts, "selection", personalPins, searchIdentity);
       if (
         view.selectedAt !== undefined &&
         (now < view.selectedAt || now > (view.activityExpiresAt ?? Infinity))
@@ -937,7 +942,7 @@ export function prepareProjectedSessionPresentation(
               listViewKey(opts, "partitions", personalPins),
             )
           : activityFacetRevision
-            ? listView(opts, "activity-facets", personalPins)
+            ? listView(opts, "activity-facets", personalPins, searchIdentity)
             : view;
         const partitionsAt = sharedPartitions
           ? partitionView.partitionsAt
