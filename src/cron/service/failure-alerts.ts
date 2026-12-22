@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import {
   normalizeOptionalLowercaseString,
   normalizeOptionalString,
@@ -381,23 +382,33 @@ function hasDirectAlertTopic(job: Pick<CronJob, "delivery">) {
   return destination?.mode === "announce" && Object.hasOwn(destination, "threadId");
 }
 
-export function clearMovedFailureAlertAccount(
+export function retargetDeclaredFailureAlert(
   state: Parameters<typeof resolveFailureAlert>[0],
   previous: CronStoredJob,
   next: CronStoredJob,
-): boolean {
+) {
   const alert = next.failureAlert;
-  const unpinned = alert && { ...next, failureAlert: { ...alert, accountId: undefined } };
-  if (unpinned && hasFailureRepairOwner(next) && !hasJobFailureDestination(unpinned, "announce")) {
-    return false;
+  if (!alert) {
+    return undefined;
   }
-  return clearRetargetedCronDeliveryAccount(
-    next.failureAlert,
-    {},
-    resolveFailureAlert(state, asAnnouncement(previous)),
-    resolveFailureAlert(state, asAnnouncement(next)),
-    true,
-  );
+  const owned = hasFailureRepairOwner(next);
+  const prior = previous.delivery?.failureDestination;
+  if (
+    next.delivery &&
+    prior &&
+    isDeepStrictEqual(prior, {
+      ...(owned ? { mode: "announce" } : {}),
+      threadId: undefined,
+      ...next.delivery.failureDestination,
+    })
+  ) {
+    next.delivery.failureDestination = prior;
+  }
+  const unpinned = { ...next, failureAlert: { ...alert, accountId: undefined } };
+  if (!owned || hasJobFailureDestination(unpinned, "announce")) {
+    retargetFailureDelivery(state, previous, next, { delivery: next.delivery });
+  }
+  return { failureAlert: next.failureAlert, delivery: next.delivery };
 }
 
 export function retargetFailureDelivery(

@@ -450,28 +450,32 @@ it("sends the alert to the report's topic after clearing the recipient", async (
   });
 });
 
-it("clears a retained alert account when a declaration moves the report", async () => {
+it("retargets inherited alerts when a declaration moves the report", async () => {
   await withCronGatewayState(async (fixture) => {
     const policy = { after: 4, cooldownMs: 60_000, accountId: "slack-alerts" };
-    for (const [failureAlert, expected] of [
-      [policy, { after: 4, cooldownMs: 60_000 }],
-      [
-        { ...policy, channel: "slack", to: "C456" },
-        { ...policy, channel: "slack", to: "C456" },
-      ],
-      [false, false],
+    const slack = { mode: "announce", channel: "slack", to: "C123" } as const;
+    const telegram = { mode: "announce", channel: "telegram", to: "-1001111111111" } as const;
+    const group = { ...telegram, to: "-1002222222222" };
+    const withChannel = { ...group, failureDestination: { channel: "telegram" } };
+    const owner = { sessionKey: "agent:main:owner" };
+    const topic = { ...group, threadId: 77 };
+    const pinned = { ...policy, channel: "slack", to: "C456", threadId: "123.456" };
+    for (const [initial, failureAlert, target, expected] of [
+      [{ delivery: slack }, policy, topic, { after: 4, cooldownMs: 60_000 }],
+      [{ delivery: telegram }, { threadId: 41 }, topic, { threadId: 77 }],
+      [{ delivery: telegram, owner }, { after: 1, threadId: 41 }, group, { after: 1 }],
+      [{ delivery: telegram }, { threadId: 41 }, withChannel, {}],
+      [{ delivery: slack }, pinned, topic, pinned],
+      [{ delivery: slack }, false, topic, false],
     ] as const) {
       const input = makeCronJob({
         id: crypto.randomUUID(),
         declarationKey: crypto.randomUUID(),
-        delivery: { mode: "announce", channel: "slack", to: "C123" },
+        ...initial,
         failureAlert,
       });
       const job = await fixture.cron.add(input);
-      const next = {
-        ...input,
-        delivery: { mode: "announce" as const, channel: "telegram", to: "42" },
-      };
+      const next = { ...input, delivery: target };
       expect(await fixture.cron.add(next)).toMatchObject({ id: job.id, updated: true });
       expect((await readJob(fixture, job.id))?.failureAlert).toEqual(expected);
       expect(await fixture.cron.add(next)).toMatchObject({ id: job.id, updated: false });

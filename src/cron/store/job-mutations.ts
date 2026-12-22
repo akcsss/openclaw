@@ -278,9 +278,7 @@ export function planCronJobMutation(
           nowMs: now,
         });
         prepareDelivery?.(previousJob, nextJob);
-        if (options.clearFailureAlertAccount && nextJob.failureAlert) {
-          delete nextJob.failureAlert.accountId;
-        }
+        Object.assign(nextJob, mutation.preparedDelivery);
         applyCronStreamSandboxTarget(nextJob, options.streamSandbox);
         applyCronStreamOperatorSource({
           job: nextJob,

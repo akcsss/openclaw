@@ -34,7 +34,6 @@ type CronJobMutationOptions = Pick<
   reauthorizeOpenClawId?: true;
   operatorSourceCaptured?: true;
   adoptPersonalOwner?: CronStoredJob["owner"];
-  clearFailureAlertAccount?: true;
   captured: boolean;
   runtimeAuthority?: CronRuntimeAuthority;
 };
@@ -64,6 +63,7 @@ export type CronJobMutation =
       createdAtMs?: number;
       input: CronJobCreate;
       matchingJobIds?: string[];
+      preparedDelivery?: Pick<CronStoredJob, "failureAlert" | "delivery">;
       options: CronJobMutationOptions;
     }
   | { kind: "update"; id: string; patch: CronJobPatch; options: CronJobMutationOptions }
