@@ -9,9 +9,10 @@ export function standardAgentTool<T extends TSchema, D>(
   if (isStandardExecution(tool)) {
     return tool;
   }
+  const execute = tool.execute;
   return copyAgentToolMetadata(
     tool,
-    { ...tool, execute: standardToolExecution<T, D>(tool.execute.bind(tool)) },
+    { ...tool, execute: standardToolExecution<T, D>((...args) => execute.call(tool, ...args)) },
     standardAgentTool,
   );
 }
