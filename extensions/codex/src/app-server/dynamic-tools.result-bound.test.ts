@@ -2,6 +2,7 @@ import type { AgentToolResult } from "openclaw/plugin-sdk/agent-core";
 import { wrapExternalContent } from "openclaw/plugin-sdk/security-runtime";
 import { estimateToolResultTextChars } from "openclaw/plugin-sdk/text-utility-runtime";
 import { describe, expect, it, vi } from "vitest";
+import { convertToolContents } from "./dynamic-tool-content.js";
 import {
   callTool,
   createBridge,
@@ -9,6 +10,7 @@ import {
   textToolResult,
   type BridgeOptions,
 } from "./dynamic-tools.test-support.js";
+import { toTranscriptToolResult } from "./run-attempt-tools.js";
 
 const PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=";
@@ -74,3 +76,16 @@ describe("Codex dynamic-tool results go through the one tool-result bound", () =
     expect(texts(response)).toMatch(/chars omitted/u);
   });
 });
+
+it.each(["audio/wav", "audio/mpeg"])(
+  "keeps %s inline on the wire but not in transcript text",
+  (mimeType) => {
+    const contentItems = convertToolContents([{ type: "audio", mimeType, data: "YWJj" }]);
+    expect(contentItems).toEqual([
+      { type: "inputAudio", audioUrl: `data:${mimeType};base64,YWJj` },
+    ]);
+    expect(toTranscriptToolResult({ contentItems, success: true })).toEqual({
+      content: [{ type: "text", text: "[Audio tool result omitted]" }],
+    });
+  },
+);

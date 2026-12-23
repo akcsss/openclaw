@@ -5,7 +5,7 @@ import type { ModelInputContent, ProviderMessage } from "../provider-types.js";
 import type { AudioContent, ToolResultMessage } from "../types.js";
 import { sanitizeSurrogates } from "../utils/sanitize-unicode.js";
 
-const MAX_ENCODED_TOOL_AUDIO_BYTES = 4 * Math.ceil((16 * 1024 * 1024) / 3);
+export const MAX_ENCODED_TOOL_AUDIO_BYTES = 4 * Math.ceil((16 * 1024 * 1024) / 3);
 
 function* toolAudioOrder(messages: ProviderMessage[], committed?: readonly number[]) {
   let start = 0;
@@ -103,11 +103,11 @@ export function splitToolAudio(
 
 export function projectToolAudio(
   messages: ProviderMessage[],
-  supported: boolean,
+  supported: boolean | "request",
   projectedTurns?: WeakSet<object>,
   committed?: readonly number[],
 ): ProviderMessage[] {
-  const omitted = supported ? selectToolAudio(messages, undefined, committed) : undefined;
+  const omitted = supported === true ? selectToolAudio(messages, undefined, committed) : undefined;
   let projected: ProviderMessage[] | undefined;
   let attachments: ModelInputContent[] = [];
   let index = 0;
@@ -120,7 +120,7 @@ export function projectToolAudio(
     index++;
     const result = splitToolAudio(
       message,
-      omitted ? { index, attachments, omitted: omitted.get(i) } : undefined,
+      supported ? { index, attachments, omitted: omitted?.get(i) } : undefined,
     );
     if (result !== message) {
       projected ??= messages.slice(0, i);

@@ -104,7 +104,11 @@ export function projectGoogleMessages(params: {
   const supportsAudio =
     GOOGLE_GENERATE_CONTENT_AUDIO_APIS.has(model.api) && model.input.includes("audio");
   const toolTurns = params.toolAudio ? new WeakSet<object>() : undefined;
-  for (const msg of projectToolAudio(transformedMessages, supportsAudio, toolTurns)) {
+  for (const msg of projectToolAudio(
+    transformedMessages,
+    supportsAudio && toolTurns ? "request" : supportsAudio,
+    toolTurns,
+  )) {
     if (msg.role !== "toolResult") {
       flushToolResultRun();
     }
@@ -134,7 +138,8 @@ export function projectGoogleMessages(params: {
         const part = { inlineData: { mimeType: item.mimeType, data: item.data } };
         if (item.type === "audio" && beforeActiveUser && isMediaUserMessage(msg)) {
           params.historicalAudio?.add(part);
-        } else if (item.type === "audio" && toolTurns?.has(msg)) {
+        }
+        if (item.type === "audio" && toolTurns?.has(msg)) {
           params.toolAudio?.add(part);
         }
         return part;

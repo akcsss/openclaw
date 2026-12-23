@@ -200,6 +200,38 @@ it("places Gemini tool audio after the grouped function responses", () => {
   ]);
 });
 
+it("keeps an earlier Gemini tool recording when the newest cannot fit with the current user", () => {
+  const model = makeProviderModel("google-generative-ai", "google", "gemini-3");
+  const input = context(model);
+  const clip = (mib: number) => ({
+    ...wav,
+    data: Buffer.alloc(mib * 1024 * 1024).toString("base64"),
+  });
+  const first = input.messages[1];
+  const second = input.messages[2];
+  if (first?.role !== "toolResult" || second?.role !== "toolResult") {
+    throw new Error("Missing tool results");
+  }
+  first.content = [clip(3)];
+  second.content = [clip(14)];
+  const { contents } = buildGoogleGenerateContentParams(
+    model,
+    {
+      messages: [{ role: "user", timestamp: 0, content: [clip(1)] }, ...input.messages],
+    },
+    {
+      [PROVIDER_MODEL_INPUT]: ["text", "audio"],
+    },
+  );
+  const audio = contents.flatMap(
+    (turn) =>
+      turn.parts?.flatMap((part) => (part.inlineData?.data ? [part.inlineData.data.length] : [])) ??
+      [],
+  );
+  expect(audio).toEqual([1_398_104, 4_194_304]);
+  expect(contents.at(-1)?.parts?.at(-1)?.text).toContain("tool audio omitted");
+});
+
 it("marks only earlier tool recordings as removable in managed Gemini requests", () => {
   const model = makeProviderModel("google-generative-ai", "google", "gemini-3");
   const historicalAudio = new WeakSet<object>();

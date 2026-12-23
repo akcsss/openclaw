@@ -410,6 +410,10 @@ export type CodexDynamicToolCallOutputContentItem =
       type: "inputImage";
       imageUrl: string;
     }
+  | {
+      type: "inputAudio";
+      audioUrl: string;
+    }
   | JsonObject;
 
 export type CodexErrorNotification = {

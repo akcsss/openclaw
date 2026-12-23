@@ -28,16 +28,50 @@ import {
 import { NativeRuntimeAgent as RuntimeAgent } from "./agent-core.runtime.js";
 import type { Message } from "./llm.js";
 
-it.each(["Agent", "runAgentLoop"])(
-  "uses the subscriber's replacement tool result in %s history and the next request",
-  async (entry) => {
-    const tools = [makeTool("read")];
+it.each(
+  ["Agent", "runAgentLoop"].flatMap((entry) =>
+    ["text", "nested", "prepared"].map((source) => ({ entry, source })),
+  ),
+)(
+  "projects $source execution events and uses the subscriber's replacement in $entry history and the next request",
+  async ({ entry, source }) => {
+    const read = makeTool("read");
+    const clip = { type: "audio" as const, mimeType: "audio/wav", data: "Y2xpcA==" };
+    const original = { type: "text" as const, text: "original" };
+    const omitted = { type: "text", text: expect.stringContaining("audio omitted") };
+    const details = { result: { content: [clip] } };
+    if (source === "nested") {
+      read.execute = async (_id, _args, _signal, update) => {
+        const result = { content: [original], details };
+        update?.(result);
+        return result;
+      };
+    } else if (source === "prepared") {
+      attachInternalToolExecutionPreparer(read, async ({ args, onUpdate }) => ({
+        kind: "ready",
+        args,
+        async execute(start) {
+          start?.();
+          const result = { content: [original, clip], details };
+          onUpdate?.(result);
+          return result;
+        },
+        dispose() {},
+      }));
+    }
+    const tools = [read];
+    const execution: unknown[] = [];
     const requests: Message[][] = [];
     const streamFn = createTurnSequenceStream(
       [[makeCall("read")], [{ type: "text", text: "done" }]],
       requests,
     );
     const replace = (event: AgentEvent) => {
+      if (event.type === "tool_execution_update") {
+        execution.push(event.partialResult);
+      } else if (event.type === "tool_execution_end") {
+        execution.push(event.result);
+      }
       if (event.type === "message_end" && event.message.role === "toolResult") {
         event.message = { ...event.message, content: [{ type: "text", text: "bounded" }] };
       }
@@ -57,6 +91,13 @@ it.each(["Agent", "runAgentLoop"])(
         undefined,
         streamFn,
       );
+    }
+    if (source !== "text") {
+      const projected = {
+        content: source === "prepared" ? [original, omitted] : [original],
+        details: { result: { content: [omitted] } },
+      };
+      expect(execution).toEqual([projected, projected]);
     }
     const expected = { role: "toolResult", content: [{ type: "text", text: "bounded" }] };
     expect(requests[1]?.at(-1)).toMatchObject(expected);

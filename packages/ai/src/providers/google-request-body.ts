@@ -1,5 +1,6 @@
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { GOOGLE_VIDEO_SLOT_OMISSION } from "./google-video-slots.js";
+import { MAX_ENCODED_TOOL_AUDIO_BYTES } from "./tool-result-audio.js";
 
 type GoogleGenerateContentRequest = { contents?: unknown };
 
@@ -25,7 +26,7 @@ function googleAudioParts(
   historicalAudio?: WeakSet<object>,
   toolAudio?: WeakSet<object>,
 ) {
-  const parts = new Map<object, GoogleAudioSlot>();
+  const parts = new Map<Record<string, unknown>, GoogleAudioSlot>();
   const groups = new Map<string, GoogleAudioSlot & { count: number }>();
   let mixedOwners = false;
   const turns = Array.isArray(request.contents) ? request.contents : [];
@@ -67,6 +68,55 @@ function googleAudioParts(
   return { parts, groups, mixedOwners };
 }
 
+const historyOmission = "(audio omitted: recording history limit reached)";
+const toolOmission =
+  "(tool audio omitted: Google request size limit reached; request a shorter recording)";
+
+function boundGoogleToolAudio(
+  request: GoogleGenerateContentRequest,
+  history?: WeakSet<object>,
+  tools?: WeakSet<object>,
+): void {
+  if (!tools) {
+    return;
+  }
+  const candidates = [...googleAudioParts(request).parts].filter(([part]) => tools.has(part));
+  let total = 0;
+  for (const [part, { data }] of candidates) {
+    if (history?.has(part)) {
+      tools.delete(part);
+    }
+    total += Buffer.byteLength(data);
+  }
+  if (total <= MAX_ENCODED_TOOL_AUDIO_BYTES) {
+    return;
+  }
+  const baseline = JSON.stringify(request, (_, value: unknown) => {
+    if (isRecord(value)) {
+      if (history?.has(value)) {
+        return { text: historyOmission };
+      }
+      if (tools.has(value)) {
+        return { text: toolOmission };
+      }
+    }
+    return value;
+  });
+  let remaining = GOOGLE_REQUEST_BYTES_EXCLUSIVE - 1 - Buffer.byteLength(baseline);
+  for (const [part, { data, mimeType }] of candidates.toReversed()) {
+    const text = history?.has(part) ? historyOmission : toolOmission;
+    const cost =
+      Buffer.byteLength(data) +
+      Buffer.byteLength(JSON.stringify({ inlineData: { mimeType, data: "" } })) -
+      Buffer.byteLength(JSON.stringify({ text }));
+    if (cost > remaining) {
+      replaceGooglePartWithText(part, text);
+    } else {
+      remaining -= cost;
+    }
+  }
+}
+
 function captureGoogleContentsLayout(contents: unknown) {
   const dataIds = new Map<string, string>();
   const layout = (turns: unknown) =>
@@ -87,6 +137,7 @@ export function captureGoogleAudioSlots(
   historicalAudio: WeakSet<object>,
   toolAudio: WeakSet<object>,
 ) {
+  boundGoogleToolAudio(request, historicalAudio, toolAudio);
   const before = googleAudioParts(request, historicalAudio, toolAudio);
   const unchanged = before.mixedOwners ? captureGoogleContentsLayout(request.contents) : undefined;
   return (replacement: GoogleGenerateContentRequest) => {
@@ -128,6 +179,7 @@ export function serializeGoogleRequest(
   historicalAudio?: WeakSet<object>,
   toolAudio?: WeakSet<object>,
 ): string {
+  boundGoogleToolAudio(request, historicalAudio, toolAudio);
   let body = JSON.stringify(request);
   for (const slot of videoSlots.toReversed()) {
     if (Buffer.byteLength(body, "utf8") < GOOGLE_REQUEST_BYTES_EXCLUSIVE) {
@@ -161,8 +213,8 @@ export function fitGoogleAudioHistory(
   const turns = Array.isArray(request.contents) ? request.contents : [];
   const tools: { turnIndex: number; part: Record<string, unknown>; bytes: number }[] = [];
   let hasCurrentAudio = false;
-  const omission = "(audio omitted: recording history limit reached)";
-  const replacementBytes = Buffer.byteLength(JSON.stringify({ text: omission }));
+
+  const replacementBytes = Buffer.byteLength(JSON.stringify({ text: historyOmission }));
   for (const [turnIndex, turn] of turns.entries()) {
     if (!isRecord(turn) || turn.role !== "user" || !Array.isArray(turn.parts)) {
       continue;
@@ -185,7 +237,7 @@ export function fitGoogleAudioHistory(
         continue;
       }
       bytes -= Buffer.byteLength(JSON.stringify(part)) - replacementBytes;
-      replaceGooglePartWithText(part, omission);
+      replaceGooglePartWithText(part, historyOmission);
       if (bytes < GOOGLE_REQUEST_BYTES_EXCLUSIVE) {
         break;
       }
@@ -194,8 +246,7 @@ export function fitGoogleAudioHistory(
       break;
     }
   }
-  const toolOmission =
-    "(tool audio omitted: Google request size limit reached; request a shorter recording)";
+
   const toolReplacementBytes = Buffer.byteLength(JSON.stringify({ text: toolOmission }));
   for (const candidate of tools.toSorted(
     (a, b) => a.turnIndex - b.turnIndex || b.bytes - a.bytes,

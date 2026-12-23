@@ -104,10 +104,13 @@ it("bounds sandbox WAV reads and forwards audio capability", async () => {
   const bytes = wav();
   await writeFile(join(root, "clip.wav"), bytes);
   const bridge = createContainerWorkspaceSandboxFsBridge(root);
-  const readFile = vi.spyOn(bridge, "readFile");
+  const bounded = vi.fn(bridge.readFile.bind(bridge));
+  bridge.readFileWithNonTextLimit = bounded;
   const tool = createSandboxedReadTool({ root: "/workspace", bridge, modelHasAudio: true });
   const result = await tool.execute("sandbox", { path: "/workspace/clip.wav" });
-  expect(readFile).toHaveBeenCalledWith(expect.objectContaining({ maxBytes: MAX_AUDIO_BYTES }));
+  expect(bounded).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ limitBytes: MAX_AUDIO_BYTES }),
+  );
   expect(result.content[1]).toEqual({
     type: "audio",
     mimeType: "audio/wav",
@@ -125,17 +128,18 @@ it("omits unsupported audio instead of decoding it as text", async () => {
 it.each(["clip.wav", "clip.bin"])("bounds oversized sandbox reads of %s", async (name) => {
   await writeFile(join(root, name), wav());
   const bridge = createContainerWorkspaceSandboxFsBridge(root);
-  const readFile = vi
-    .spyOn(bridge, "readFile")
+  const bounded = vi
+    .fn(bridge.readFile.bind(bridge))
     .mockRejectedValue(
       name === "clip.wav"
         ? new RangeError(`File exceeds ${MAX_AUDIO_BYTES} bytes`)
         : new FsSafeError("too-large", "Sandbox file exceeds the bounded read limit."),
     );
   const tool = createSandboxedReadTool({ root: "/workspace", bridge, modelHasAudio: true });
+  bridge.readFileWithNonTextLimit = bounded;
   const result = await tool.execute("sandbox", { path: `/workspace/${name}` });
-  expect(readFile).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ maxBytes: MAX_AUDIO_BYTES }),
+  expect(bounded).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ limitBytes: MAX_AUDIO_BYTES }),
   );
   expect(result.content).toEqual([
     { type: "text", text: expect.stringContaining("Read a shorter clip") },
@@ -161,13 +165,13 @@ it("recognizes only wrapped sandbox size errors on bounded reads", async () => {
   await expect(readClip()).rejects.toBe(denied);
 });
 
-it("pages large mounted text by content without accepting oversized audio", async () => {
+async function createMountedBridge() {
   const { createSandboxFsBridge } = await import("./sandbox/fs-bridge.js");
   const { createSandboxTestContext } = await import("./sandbox/test-fixtures.js");
   const sandbox = createSandboxTestContext({
     overrides: { workspaceDir: root, agentWorkspaceDir: root },
   });
-  const bridge = createSandboxFsBridge({
+  return createSandboxFsBridge({
     sandbox: {
       ...sandbox,
       backend: {
@@ -179,6 +183,23 @@ it("pages large mounted text by content without accepting oversized audio", asyn
       },
     },
   });
+}
+
+function createReadFileOnlyBridge() {
+  const bridge = createContainerWorkspaceSandboxFsBridge(root);
+  const readFile = bridge.readFile.bind(bridge);
+  bridge.readFile = async (params) => {
+    const data = await readFile(params);
+    if (params.maxBytes !== undefined && data.length > params.maxBytes) {
+      throw new FsSafeError("too-large", "Sandbox file exceeds the bounded read limit.");
+    }
+    return data;
+  };
+  return bridge;
+}
+
+it.each(["mounted", "readFile-only"])("pages %s text, not oversized audio", async (kind) => {
+  const bridge = kind === "mounted" ? await createMountedBridge() : createReadFileOnlyBridge();
   const tool = createSandboxedReadTool({ root: "/workspace", bridge, modelHasAudio: true });
   const file = join(root, "notes.bin");
   await writeFile(file, "first line\nsecond line\n" + "x".repeat(MAX_AUDIO_BYTES));
@@ -198,7 +219,7 @@ it("pages large mounted text by content without accepting oversized audio", asyn
   await writeFile(file, wav());
   await truncate(file, MAX_AUDIO_BYTES + 1);
   expect((await tool.execute("audio", { path: "/workspace/notes.bin" })).content).toEqual([
-    { type: "text", text: expect.stringContaining("Read a shorter clip") },
+    { type: "text", text: expect.stringContaining("sandbox read limit. Read a shorter clip") },
   ]);
 });
 

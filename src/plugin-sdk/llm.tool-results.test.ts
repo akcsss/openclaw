@@ -6,6 +6,7 @@ import type {
   buildSessionContext,
   AgentEvent,
   AgentMessage,
+  AgentTool,
   AgentToolResult,
   AfterToolCallContext,
   StreamFn,
@@ -69,4 +70,24 @@ it("composes SDK message transforms and agent callbacks with standard tool resul
   expectTypeOf<Parameters<Listener>[0]>().toExtend<AgentEvent>();
   expectTypeOf<Agent["state"]["messages"]>().toExtend<AgentMessage[]>();
   expectTypeOf<Awaited<ReturnType<Agent["convertToLlm"]>>>().toExtend<Message[]>();
+});
+
+it("keeps SDK tools assignable in tool callbacks, turn updates and continuations", () => {
+  type Loop = Parameters<typeof runAgentLoop>[2];
+  type Hook = "beforeToolCall" | "resolveDeferredTool" | "afterToolCall" | "afterToolOutcome";
+  type Callback = NonNullable<
+    | AgentOptions[Hook | "prepareNextTurnWithContext"]
+    | Loop[Hook | "prepareNextTurn" | "shouldStopAfterTurn"]
+  >;
+  type Prepare = NonNullable<
+    AgentOptions["prepareNextTurn" | "prepareNextTurnWithContext"] | Loop["prepareNextTurn"]
+  >;
+  type Turn = NonNullable<Awaited<ReturnType<Prepare>>>;
+  type Continue = NonNullable<Turn["prepareContinuation"]>;
+  type CallbackContext = Parameters<Callback>[0]["context"];
+  expectTypeOf<CallbackContext["tools"]>().toExtend<AgentTool[] | undefined>();
+  expectTypeOf<CallbackContext["messages"]>().toExtend<AgentMessage[]>();
+  expectTypeOf<NonNullable<Turn["context"]>>().toExtend<CallbackContext>();
+  expectTypeOf<Parameters<Continue>[0]>().toExtend<CallbackContext>();
+  expectTypeOf<Awaited<ReturnType<Continue>>["tools"]>().toExtend<AgentTool[] | undefined>();
 });

@@ -71,14 +71,17 @@ export interface ShouldStopAfterTurnContext<R extends ToolResultMessage = ToolRe
   newMessages: AgentMessage<R>[];
 }
 
-export type AgentLoopContinuationUpdate = Pick<AgentContext, "systemPrompt" | "tools">;
+export type AgentLoopContinuationUpdate<R extends ToolResultMessage = ToolResultMessage> = Pick<
+  AgentContext<R>,
+  "systemPrompt" | "tools"
+>;
 
-export interface AgentLoopTurnUpdate {
+export interface AgentLoopTurnUpdate<R extends ToolResultMessage = ToolResultMessage> {
   stop?: boolean;
   prepareContinuation?: (
-    context: AgentContext,
-  ) => AgentLoopContinuationUpdate | Promise<AgentLoopContinuationUpdate>;
-  context?: AgentContext;
+    context: AgentContext<R>,
+  ) => AgentLoopContinuationUpdate<R> | Promise<AgentLoopContinuationUpdate<R>>;
+  context?: AgentContext<R>;
   model?: Model;
   thinkingLevel?: ThinkingLevel;
 }
@@ -111,7 +114,7 @@ export interface AgentLoopConfig<
 
   prepareNextTurn?: (
     context: PrepareNextTurnContext<R>,
-  ) => AgentLoopTurnUpdate | undefined | Promise<AgentLoopTurnUpdate | undefined>;
+  ) => AgentLoopTurnUpdate<R> | undefined | Promise<AgentLoopTurnUpdate<R> | undefined>;
 
   getSteeringMessages?: () => Promise<AgentMessage<R>[]>;
 
@@ -307,7 +310,7 @@ export interface AgentContext<R extends ToolResultMessage = ToolResultMessage> {
   systemPrompt: string;
   preparedSystemPrompt?: PreparedSystemPrompt;
   messages: AgentMessage<R>[];
-  tools?: AgentTool[];
+  tools?: LoopTool<R>[];
 }
 
 export type AgentEvent<TResult extends ToolResultMessage = ToolResultMessage> =

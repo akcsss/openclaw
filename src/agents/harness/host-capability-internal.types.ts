@@ -7,6 +7,7 @@ export type AgentHarnessHostCapabilityParams = {
   attempt: AgentHarnessHostAttempt;
   pluginId: string;
   inputAudio?: boolean;
+  toolAudio?: boolean;
   requiredNodeCommands?: readonly string[];
   nativeModelPolicySupport?: "exact";
   nativeTools?: readonly string[];

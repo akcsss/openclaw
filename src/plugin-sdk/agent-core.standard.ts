@@ -7,11 +7,11 @@ import type {
   AgentEvent,
   AgentLoopConfig,
   AgentMessage,
-  StandardAgentTool,
   DeferredToolCallContext,
   AfterToolCallContext,
   ShouldStopAfterTurnContext,
 } from "../../packages/agent-core/src/types.js";
+import { standardAgentTool } from "../agents/standard-agent-tool.js";
 import {
   isStandardMessage,
   standardToolResult,
@@ -39,8 +39,13 @@ function results(input: ToolResultMessage[]): Result[] {
     ? input
     : input.map(standardToolResult);
 }
-function hasStandardMessage(input: { message: AgentMessage }): input is { message: Message } {
-  return input.message.role !== "toolResult" || isStandardMessage(input.message);
+function hasToolContent(input: unknown): input is Pick<ToolResultMessage, "content" | "details"> {
+  return (
+    typeof input === "object" &&
+    input !== null &&
+    "content" in input &&
+    Array.isArray(input.content)
+  );
 }
 function event(input: AgentEvent): Event {
   switch (input.type) {
@@ -50,13 +55,30 @@ function event(input: AgentEvent): Event {
       return { ...input, toolResults: results(input.toolResults) };
     case "message_start":
     case "message_end":
-      return hasStandardMessage(input) ? input : { ...input, message: message(input.message) };
+      return Object.assign(input, { message: message(input.message) });
+    case "tool_execution_update":
+      if (hasToolContent(input.partialResult)) {
+        input.partialResult = standardToolResult(input.partialResult);
+      }
+      return input;
+    case "tool_execution_end":
+      if (hasToolContent(input.result)) {
+        input.result = standardToolResult(input.result);
+      }
+      return input;
     default:
       return input;
   }
 }
+function standardContext(input: AgentContext): AgentContext<Result> {
+  return {
+    ...input,
+    messages: messages(input.messages),
+    tools: input.tools?.map(standardAgentTool),
+  };
+}
 function toolContext<T extends DeferredToolCallContext>(input: T) {
-  return { ...input, context: { ...input.context, messages: messages(input.context.messages) } };
+  return { ...input, context: standardContext(input.context) };
 }
 function outcome<T extends AfterToolCallContext>(input: T) {
   return { ...toolContext(input), result: standardToolResult(input.result) };
@@ -64,7 +86,7 @@ function outcome<T extends AfterToolCallContext>(input: T) {
 function turn(input: ShouldStopAfterTurnContext): ShouldStopAfterTurnContext<Result> {
   return {
     ...input,
-    context: { ...input.context, messages: messages(input.context.messages) },
+    context: standardContext(input.context),
     newMessages: messages(input.newMessages),
     toolResults: results(input.toolResults),
   };
@@ -117,8 +139,16 @@ function callbacks<T extends AgentCallbacks<Result>>(
       ((inputMessages, signal) => transformContext(messages(inputMessages), signal)),
     prepareNextTurn:
       prepareNextTurn &&
-      ((ctx) => {
-        return prepareNextTurn(turn(ctx));
+      (async (ctx) => {
+        const update = await prepareNextTurn(turn(ctx));
+        if (!update) {
+          return undefined;
+        }
+        const prepare = update.prepareContinuation;
+        return {
+          ...update,
+          prepareContinuation: prepare && ((context) => prepare(standardContext(context))),
+        };
       }),
     shouldStopAfterTurn:
       shouldStopAfterTurn &&
@@ -147,7 +177,7 @@ type NativeLoop = Parameters<typeof runNativeLoop>;
 
 export async function runAgentLoop(
   prompts: Message[],
-  context: Omit<AgentContext<Result>, "tools"> & { tools?: StandardAgentTool[] },
+  context: AgentContext<Result>,
   config: AgentLoopConfig<Result>,
   emit: (event: Event) => void | Promise<void>,
   signal?: NativeLoop[4],

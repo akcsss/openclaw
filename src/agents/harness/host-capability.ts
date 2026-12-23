@@ -61,7 +61,6 @@ import {
 import { resolvePermittedOperatorCyberAccessPrograms } from "../operator-access-program.js";
 import { throwAgentRunRestartAbortReason } from "../run-termination.js";
 import { resolveEffectiveSessionReadOnly } from "../session-permission-exec-mode.js";
-import { standardAgentTool } from "../standard-agent-tool.js";
 import { readToolExecutionRefusal } from "../tool-effect-receipt.js";
 import { createRuntimeToolMatcher } from "../tool-policy-match.js";
 import { promptToolsAllowRestrictsTools } from "../tool-policy-scope.js";
@@ -78,7 +77,11 @@ import {
   transferCoreTtsToolResultProvenance,
 } from "../tools/tts-tool-result-provenance.js";
 import { createGatewayApprovalBroker } from "./gateway-approval-broker.js";
-import { bindHostToolSurface, createHarnessToolBinder } from "./host-bound-tool.js";
+import {
+  bindHostToolSurface,
+  createHarnessToolBinder,
+  projectHostTool,
+} from "./host-bound-tool.js";
 import type { AgentHarnessHostCapabilityParams } from "./host-capability-internal.types.js";
 import type {
   AgentHarnessHostCapabilities,
@@ -519,6 +522,7 @@ export function createAgentHarnessHostCapabilities(params: AgentHarnessHostCapab
     return {
       options: {
         ...effectiveOptions,
+        modelHasAudio: params.toolAudio === true,
         ...(exact && { runtimeToolAllowlist: exact.allow, exactToolGrant: exact }),
         readDelegationConfig,
         ...toolConstructionFacts,
@@ -572,7 +576,7 @@ export function createAgentHarnessHostCapabilities(params: AgentHarnessHostCapab
           readToolExecutionRefusal(result) !== undefined || isToolResultError(result),
         );
       },
-    ).map(standardAgentTool);
+    ).map((tool) => projectHostTool(tool, params.toolAudio === true));
     for (const tool of tools) {
       if (tool.name === "exec" || tool.name === "process") {
         scheduledToolSources.set(tool, { targetTool: tool.name, execute: tool.execute });

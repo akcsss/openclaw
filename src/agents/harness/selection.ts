@@ -288,7 +288,7 @@ export async function runAgentHarnessAttempt(
         params.skipPreparedUserTurnMessage ? { replyOperation: params.replyOperation } : params,
       );
   let inputAudio = false;
-  if (requestedAudio && selection.ownerPluginId === harness.id) {
+  if (!selection.builtIn && selection.ownerPluginId === harness.id) {
     const { supportsRecordingRuntime, resolveAttemptProviderInput, recordingMatchesAttempt } =
       await import("../model-input.js");
     if (supportsRecordingRuntime(harness.id)) {
@@ -549,7 +549,7 @@ export async function runAgentHarnessAttempt(
     harness,
     selection.builtIn,
     selection.ownerPluginId,
-    inputAudio,
+    { inputAudio: inputAudio && Boolean(requestedAudio), toolAudio: inputAudio },
   );
   let result: EmbeddedRunAttemptResult;
   let assembly: ContextEngineAssemblySnapshot | undefined;
@@ -838,7 +838,7 @@ async function withoutInternalHarnessAuthority(
   harness: AgentHarnessImplementation,
   builtIn: boolean,
   ownerPluginId: string | undefined,
-  inputAudio: boolean,
+  audio: { inputAudio: boolean; toolAudio: boolean },
 ): Promise<{
   params: import("./types.js").AgentHarnessAttemptParamsV3;
   closeHostCapabilities: () => void;
@@ -865,7 +865,7 @@ async function withoutInternalHarnessAuthority(
   const pluginParams = withoutPluginHarnessPrivateState(params);
   const host = createAgentHarnessHostCapabilities({
     attempt: params,
-    inputAudio,
+    ...audio,
     requiredNodeCommands: harness.cloudPlacement?.devicePlacement?.requiredNodeCommands,
     nativeModelPolicySupport: harness.nativeModelPolicySupport,
     nativeTools:

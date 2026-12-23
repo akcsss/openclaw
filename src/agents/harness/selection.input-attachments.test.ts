@@ -331,8 +331,40 @@ it("hands Codex a validated recording only on the approved model and profile", a
     name: "AgentHarnessPreflightError",
     userMessage: expect.stringContaining("destination changed"),
   });
+  await fs.writeFile(path.join(workspaceDir, "local.wav"), wav);
   nativeStart.mockImplementationOnce(async (request) => {
     expect(request.hostCapabilities?.prepareInputAudio).toBeUndefined();
+    const { runAgentHarnessToolInvocation } = await import("./tool-invocation.js");
+    const { createAgentHarnessToolExecutionBoundaryRegistry } = await import("./tool-execution.js");
+    const tools = await request.hostCapabilities?.createToolSurfaceAsync?.({ workspaceDir });
+    const read = tools?.find((tool) => tool.name === "read");
+    if (!read) {
+      throw new Error("Expected the host read tool");
+    }
+    const args = { path: "local.wav" };
+    const result = await runAgentHarnessToolInvocation({
+      tool: read,
+      call: { toolCallId: "read-local", toolName: "read", arguments: args },
+      signal: new AbortController().signal,
+      boundaries: createAgentHarnessToolExecutionBoundaryRegistry(),
+      applyMiddleware: async (event) => {
+        expect(event.result.content.every((item) => item.type === "text")).toBe(true);
+        return event.result;
+      },
+      onResult: (execution) => execution.result,
+      onError: ({ error }) => {
+        throw error;
+      },
+    });
+    expect(result.content).toContainEqual({
+      type: "audio",
+      mimeType: "audio/wav",
+      data: wav.toString("base64"),
+    });
+    expect((await read.execute("sdk-read", args)).content).toEqual([
+      { type: "text", text: "Read audio file [audio/wav]" },
+      { type: "text", text: expect.stringContaining("audio omitted") },
+    ]);
     return makeEmbeddedRunnerAttempt({ agentHarnessId: "codex" });
   });
   await runAgentHarnessAttempt({

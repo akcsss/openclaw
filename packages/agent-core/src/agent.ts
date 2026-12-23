@@ -101,11 +101,11 @@ export interface AgentOptions<
   afterToolOutcome?: NonNullable<AgentLoopConfig<R>["afterToolOutcome"]>;
   prepareNextTurn?: (
     signal?: AbortSignal,
-  ) => Promise<AgentLoopTurnUpdate | undefined> | AgentLoopTurnUpdate | undefined;
+  ) => Promise<AgentLoopTurnUpdate<R> | undefined> | AgentLoopTurnUpdate<R> | undefined;
   prepareNextTurnWithContext?: (
     context: PrepareNextTurnContext<R>,
     signal?: AbortSignal,
-  ) => Promise<AgentLoopTurnUpdate | undefined> | AgentLoopTurnUpdate | undefined;
+  ) => Promise<AgentLoopTurnUpdate<R> | undefined> | AgentLoopTurnUpdate<R> | undefined;
   steeringMode?: QueueMode;
   followUpMode?: QueueMode;
   sessionId?: string;

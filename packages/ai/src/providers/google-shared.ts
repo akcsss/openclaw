@@ -164,7 +164,11 @@ export async function runGoogleGenerateContentLifecycle<T extends GoogleApiType>
     let requestParams = await params.buildParams(audio);
     const restoreAudio =
       options?.onPayload && audio
-        ? captureGoogleAudioSlots(requestParams, audio.historicalAudio, audio.toolAudio)
+        ? captureGoogleAudioSlots(
+            toGoogleSdkWireEnvelope(requestParams),
+            audio.historicalAudio,
+            audio.toolAudio,
+          )
         : undefined;
     const nextParams = await awaitProviderLifecycleCallback(
       options?.onPayload ? () => options.onPayload?.(requestParams, model) : undefined,

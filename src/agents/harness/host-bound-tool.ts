@@ -28,6 +28,20 @@ const nativeToolBinders = new WeakMap<
   NativeToolBinder
 >();
 
+const nativeExecutions = new WeakMap<AnyAgentTool["execute"], AnyAgentTool["execute"]>();
+
+export function projectHostTool(tool: AnyAgentTool, toolAudio: boolean) {
+  const projected = standardAgentTool(tool);
+  if (toolAudio && projected.execute !== tool.execute) {
+    nativeExecutions.set(projected.execute, tool.execute);
+  }
+  return projected;
+}
+
+export function resolveHostToolExecution(tool: AnyAgentTool) {
+  return nativeExecutions.get(tool.execute) ?? tool.execute;
+}
+
 export function createHarnessToolBinder(bind: NativeToolBinder) {
   const project = (tools: AnyAgentTool[], options?: Readonly<{ cwd?: string }>) =>
     bind(tools, options).map(standardAgentTool);

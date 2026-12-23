@@ -17,6 +17,7 @@ import {
 } from "../tool-effect-receipt.js";
 import { formatToolExecutionErrorMessage } from "../tool-execution-error.js";
 import { resolveToolResultFailureKind } from "../tool-result-error.js";
+import { resolveHostToolExecution } from "./host-bound-tool.js";
 import { createAgentHarnessToolExecutionBoundaryRegistry } from "./tool-execution.js";
 import { resolveAgentHarnessToolResultPresentation } from "./tool-result-facts.js";
 import { applyProjectedToolResultMiddleware } from "./tool-result-middleware.js";
@@ -97,7 +98,8 @@ export async function runAgentHarnessToolInvocation<TResult>(params: {
       params.assertCurrent?.();
       boundary.markDispatched();
       const shouldValidateArguments = params.shouldValidateArguments?.() ?? true;
-      const invokeTool = () => tool.execute(params.call.toolCallId, preparedArgs, params.signal);
+      const invokeTool = () =>
+        resolveHostToolExecution(tool)(params.call.toolCallId, preparedArgs, params.signal);
       rawResult = await (params.validateArguments && shouldValidateArguments
         ? runWithToolExecutionValidation(
             params.call.toolCallId,

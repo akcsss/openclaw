@@ -134,7 +134,12 @@ function convertToolContent(
     return { type: "inputText", text: content.text };
   }
   if (content.type === "audio") {
-    return { type: "inputText", text: "[Audio omitted: this tool bridge does not support audio.]" };
+    return content.data?.trim() &&
+      (content.mimeType === "audio/wav" ||
+        content.mimeType === "audio/mpeg" ||
+        content.mimeType === "audio/mp3")
+      ? { type: "inputAudio", audioUrl: `data:${content.mimeType};base64,${content.data}` }
+      : { type: "inputText", text: "[Audio omitted: expected WAV or MP3 audio.]" };
   }
   const imageUrl = sanitizeInlineImageDataUrl(`data:${content.mimeType};base64,${content.data}`);
   return imageUrl

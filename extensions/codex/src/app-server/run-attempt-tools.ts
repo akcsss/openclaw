@@ -27,6 +27,9 @@ function toTranscriptToolResultContentItem(
   if (record.type === "inputImage" && typeof record.imageUrl === "string") {
     return { type: "image", url: record.imageUrl };
   }
+  if (record.type === "inputAudio") {
+    return { type: "text", text: "[Audio tool result omitted]" };
+  }
   const rawType = typeof record.type === "string" ? record.type.replace(/\s+/g, " ").trim() : "";
   const label = rawType ? truncateUtf16Safe(rawType, 80) : "unknown";
   const suffix = rawType.length > 80 ? "..." : "";

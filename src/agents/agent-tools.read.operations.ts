@@ -9,6 +9,7 @@ import {
 import { resolveContainerPathCandidate } from "./path-policy.js";
 import { resolveSandboxFileMutationQueueKey } from "./sandbox/file-mutation-identity.js";
 import type { SandboxFsBridge } from "./sandbox/fs-bridge.js";
+import { hasTextHeader } from "./sessions/tools/read-attachment.js";
 import { decodeReadTextBuffer } from "./sessions/tools/read-text-capture.js";
 
 type SandboxFileOperationsParams = {
@@ -50,10 +51,11 @@ export function createSandboxReadOperations(params: SandboxFileOperationsParams)
             limitBytes: MAX_AUDIO_BYTES,
           });
         }
-        return await params.bridge.readFile({
-          ...request,
-          ...(bounded ? { maxBytes: MAX_AUDIO_BYTES } : {}),
-        });
+        const data = await params.bridge.readFile(request);
+        if (bounded && data.length > MAX_AUDIO_BYTES && !hasTextHeader(data)) {
+          return "too-large" as const;
+        }
+        return data;
       } catch (error) {
         if (!bounded) {
           throw error;
