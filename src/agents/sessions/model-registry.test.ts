@@ -9,6 +9,8 @@ import {
 } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { getApiProvider } from "@openclaw/ai/internal/runtime";
+import { expectDefined } from "@openclaw/normalization-core";
+import { createAssistantMessageEventStream, resolveProviderContext } from "openclaw/plugin-sdk/llm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { observeHostDataSql } from "../../../test/helpers/sqlite-statement-execution-counter.js";
 import { observeMainThreadFs } from "../../test-utils/main-thread-fs-spies.test-support.js";
@@ -19,6 +21,7 @@ import {
   PLUGIN_MODEL_CATALOG_GENERATED_BY,
   replacePersistedPluginModelCatalogs,
 } from "../plugin-model-catalog.js";
+import { makeProviderModelFixture } from "../test-helpers/provider-model-fixture.js";
 import { getAuthStorageOAuthProviderRegistry } from "./auth-storage-oauth-registry.js";
 import { AuthStorage } from "./auth-storage.js";
 import { getModelRegistryRuntime } from "./model-registry-runtime.js";
@@ -495,6 +498,46 @@ describe("ModelRegistry", () => {
 
     expect(registry.getError()).toBeUndefined();
     expect(registry.find("zai", "glm-5.1")).toBeUndefined();
+  });
+
+  it("projects registered stream callbacks without losing native tool audio", async () => {
+    const registry = ModelRegistry.inMemory(AuthStorage.inMemory());
+    const model = makeProviderModelFixture({
+      api: "test-session-api",
+      provider: "local-fixture",
+      id: "fixture",
+      baseUrl: "https://fixture.invalid",
+    });
+    const streamSimple = vi.fn<NonNullable<ProviderConfigInput["streamSimple"]>>(() =>
+      createAssistantMessageEventStream(),
+    );
+    registry.registerProvider("local-fixture", { api: model.api, streamSimple });
+    const provider = getModelRegistryRuntime(registry).apiRegistry.getApiProvider(model.api);
+    const image = { type: "image" as const, mimeType: "image/png", data: "aW1n" };
+    const audio = { type: "audio" as const, mimeType: "audio/wav", data: "UklGRg==" };
+    const context = {
+      messages: [
+        {
+          role: "toolResult" as const,
+          toolCallId: "call",
+          toolName: "read",
+          isError: false,
+          timestamp: 1,
+          content: [image, audio],
+        },
+      ],
+    };
+    expectDefined(provider, "registered provider").streamSimple(model, context);
+    const [, projected, options] = expectDefined(
+      streamSimple.mock.calls[0],
+      "registered stream invocation",
+    );
+    expect(projected.messages[0]?.content).toEqual([
+      image,
+      { type: "text", text: expect.stringContaining("audio omitted") },
+    ]);
+    expect(await resolveProviderContext(projected, options)).toBe(context);
+    expect(context.messages[0]?.content).toEqual([image, audio]);
   });
 
   it("isolates OAuth and stream registrations across registry refresh and unregister", async () => {

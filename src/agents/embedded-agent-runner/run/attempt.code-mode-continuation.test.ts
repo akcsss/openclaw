@@ -1,4 +1,4 @@
-import type { Context } from "openclaw/plugin-sdk/llm";
+import type { Context } from "@openclaw/llm-core/types";
 import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { readNestedToolActivity } from "../../../sessions/nested-tool-activity.js";
 import { pluginToolWithExecute, resetCodeModeTestState } from "../../code-mode.test-support.js";

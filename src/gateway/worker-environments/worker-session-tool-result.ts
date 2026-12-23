@@ -7,7 +7,7 @@ import {
   type WorkerGatewayToolInvokeResult,
 } from "../../../packages/gateway-protocol/src/schema/worker-gateway-tool.js";
 import { WORKER_PROTOCOL_MAX_FRAME_ID_LENGTH } from "../../../packages/gateway-protocol/src/schema/worker-protocol-primitives.js";
-import type { AgentToolResult, NativeAgentToolResult } from "../../agents/runtime/index.js";
+import type { AgentToolResult, StandardAgentToolResult } from "../../agents/runtime/index.js";
 import type { AnyAgentTool } from "../../agents/tools/common.js";
 import type { SessionPortalToolSchema } from "../../agents/tools/portal-tool-contract.js";
 import type {
@@ -29,7 +29,7 @@ export type WorkerSessionToolRequest = {
 
 export type WorkerSessionToolExecutor = (
   request: WorkerSessionToolRequest,
-) => Promise<NativeAgentToolResult<unknown>>;
+) => Promise<AgentToolResult<unknown>>;
 
 export class WorkerSessionToolOutcomeUnknownError extends Error {
   constructor(cause: unknown) {
@@ -97,7 +97,7 @@ export function serializeWorkerSessionToolResult(result: unknown): string {
   return JSON.stringify(boundWorkerToolResult(result));
 }
 
-export function parseWorkerSessionToolResult(resultJson: string): AgentToolResult<unknown> {
+export function parseWorkerSessionToolResult(resultJson: string): StandardAgentToolResult<unknown> {
   const result: unknown = JSON.parse(resultJson);
   if (!Value.Check(WorkerGatewayToolResultSchema, result)) {
     throw new Error("Stored worker session tool result is invalid");

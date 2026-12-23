@@ -11,7 +11,7 @@ import {
   workspaceTestPlugin,
 } from "../../infra/outbound/message-action-runner.test-support.js";
 import { resetPluginRuntimeStateForTest } from "../../plugins/runtime.js";
-import type { AgentToolResult } from "../runtime/index.js";
+import type { StandardAgentToolResult } from "../runtime/index.js";
 import { bindSandboxInputStager, createSandboxInputStager } from "../sandbox/input-staging.js";
 import { removeSpillFiles, resolveOwnSpillFile } from "../sessions/tools/private-temp-file.js";
 import { createHostSandboxFsBridge } from "../test-helpers/host-sandbox-fs-bridge.js";
@@ -40,7 +40,7 @@ const page = {
   userProfiles: { U123: { display_name: "Synthetic author" } },
 };
 const handleAction = vi.fn(
-  async (_context: ChannelMessageActionContext): Promise<AgentToolResult<unknown>> =>
+  async (_context: ChannelMessageActionContext): Promise<StandardAgentToolResult<unknown>> =>
     jsonResult(page),
 );
 const tempDirs = useAutoCleanupTempDirTracker(afterEach);

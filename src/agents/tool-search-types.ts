@@ -4,10 +4,7 @@ import type { OpenClawConfig } from "../config/types.openclaw.js";
 import type { PluginToolMcpMeta } from "../plugins/tool-metadata.js";
 import type { AdmittedRunOperatorAuthority } from "./admitted-run-context.js";
 import type { HookContext } from "./agent-tools.before-tool-call.js";
-import type {
-  NativeAgentToolResult as AgentToolResult,
-  AgentToolUpdateCallback,
-} from "./runtime/index.js";
+import type { AgentToolResult, AgentToolUpdateCallback } from "./runtime/index.js";
 import type { ToolDefinition } from "./sessions/index.js";
 import type {
   CatalogSource,

@@ -1,8 +1,8 @@
+import type { Message } from "@openclaw/llm-core/types";
 import {
   createAssistantMessageEventStream,
   type AssistantMessage,
   type Model,
-  type Message,
 } from "openclaw/plugin-sdk/llm";
 import { Type } from "typebox";
 import { describe, expect, it, vi } from "vitest";

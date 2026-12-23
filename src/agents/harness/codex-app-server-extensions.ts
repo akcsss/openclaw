@@ -6,7 +6,7 @@ import type {
   CodexAppServerToolResultEvent,
 } from "../../plugins/codex-app-server-extension-types.js";
 import { getPluginValueInstance } from "../../plugins/plugin-instance-scope.js";
-import type { NativeAgentToolResult as AgentToolResult } from "../runtime/index.js";
+import type { AgentToolResult } from "../runtime/index.js";
 
 const log = createSubsystemLogger("agents/harness");
 

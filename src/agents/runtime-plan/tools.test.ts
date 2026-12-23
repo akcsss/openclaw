@@ -1,5 +1,4 @@
 import { expectDefined } from "@openclaw/normalization-core";
-import type { AgentTool } from "openclaw/plugin-sdk/agent-core";
 import {
   createParameterFreeTool,
   normalizedParameterFreeSchema,
@@ -18,6 +17,7 @@ import {
   rewrapToolWithBeforeToolCallHook,
   wrapToolWithBeforeToolCallHook,
 } from "../agent-tools.before-tool-call.js";
+import type { AgentTool } from "../runtime/index.js";
 import {
   filterRuntimeCompatibleTools,
   type RuntimeToolSchemaDiagnostic,

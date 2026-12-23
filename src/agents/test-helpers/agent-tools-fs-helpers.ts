@@ -1,7 +1,7 @@
 import { Type } from "typebox";
 import { expect, it, vi } from "vitest";
 import { createSandboxedReadTool, wrapReadToolWithSkillContent } from "../agent-tools.read.js";
-import type { AgentToolResult } from "../runtime/index.js";
+import type { StandardAgentToolResult as AgentToolResult } from "../runtime/index.js";
 import type { ReadToolDetails } from "../sessions/tools/tool-contracts.js";
 import type { createHostSandboxFsBridge } from "./host-sandbox-fs-bridge.js";
 

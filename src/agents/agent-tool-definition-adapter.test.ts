@@ -2,7 +2,6 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expectDefined } from "@openclaw/normalization-core";
-import type { AgentTool } from "openclaw/plugin-sdk/agent-core";
 import { Type } from "typebox";
 import { assert, describe, expect, it, vi } from "vitest";
 import {
@@ -25,9 +24,11 @@ import {
   isClientToolNameConflictError,
 } from "./embedded-agent-runner/tool-name-allowlist.js";
 import { createTestCheckpoint } from "./entered-gate.test-support.js";
+import type { AgentTool } from "./runtime/index.js";
 import { wrapToolDefinition } from "./sessions/tools/tool-definition-wrapper.js";
 import { markToolExecutionNotStarted } from "./tool-effect-receipt.js";
 import { createToolTerminalObserver } from "./tool-terminal-outcome.js";
+import type { AnyAgentTool } from "./tools/common.js";
 import { ToolInputError } from "./tools/common.js";
 import {
   createAdmittedGatewayToolCallerIdentity,
@@ -56,7 +57,7 @@ function executeDefinition(
   );
 }
 
-function executeTool(tool: AgentTool, callId: string, params: unknown = {}) {
+function executeTool(tool: AnyAgentTool, callId: string, params: unknown = {}) {
   return executeDefinition(toToolDefinitions([tool])[0], callId, params);
 }
 function toolFixture(name: string, execute: AgentTool["execute"]): AgentTool {

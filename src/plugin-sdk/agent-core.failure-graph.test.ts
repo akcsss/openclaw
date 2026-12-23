@@ -28,7 +28,7 @@ const preparedTool = (name: string, execute = emptyResult) =>
     dispose() {},
   }));
 
-function scenario(tools: AgentTool[], options: AgentOptions = {}, streamed = false) {
+function scenario(tools: Agent["state"]["tools"], options: AgentOptions = {}, streamed = false) {
   const calls = tools.map(({ name }) => makeCall(name));
   const streamFn = vi.fn(
     options.streamFn ??

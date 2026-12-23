@@ -234,7 +234,7 @@ it.each(["done", "error"] as const)(
   "maps Ollama /v1 selectors, independent tool events, and %s results",
   async (terminal) => {
     const compatModel: Model = { ...model, api: "openai-completions" };
-    let wireContext: Context | undefined;
+    let wireContext: Pick<Context, "tools"> | undefined;
     const replacement = { tool_choice: { type: "function", function: { name: "ls" } } };
     const wrapped = expectDefined(
       createConfiguredOllamaCompatStreamWrapper({

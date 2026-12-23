@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import { configureAiTransportHost, getAiTransportHost } from "@openclaw/ai";
+import type { Context, Model } from "@openclaw/llm-core/types";
 import type { ResponseStreamEvent } from "openai/resources/responses/responses.js";
-import type { Context, Model } from "openclaw/plugin-sdk/llm";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OpenAIResponsesOptions } from "../../../packages/ai/src/transports/openai-responses-contracts.js";

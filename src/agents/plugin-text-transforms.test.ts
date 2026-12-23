@@ -1,5 +1,5 @@
 import { getRuntimeContextDataRanges, setRuntimeContextDataRanges } from "@openclaw/llm-core/types";
-import type { AssistantMessageEvent, Context, Model, ToolCall } from "openclaw/plugin-sdk/llm";
+import type { AssistantMessageEvent, Context, Model, ToolCall } from "@openclaw/llm-core/types";
 import { expect, it } from "vitest";
 import { mergePluginTextTransforms, wrapStreamFnTextTransforms } from "./plugin-text-transforms.js";
 import { makeAgentAssistantMessage } from "./test-helpers/agent-message-fixtures.js";

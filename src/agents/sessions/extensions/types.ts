@@ -17,7 +17,7 @@ import type {
   AgentEvent,
   AgentMessage,
   AgentTool,
-  NativeAgentToolResult as AgentToolResult,
+  AgentToolResult,
   AgentToolUpdateCallback,
   ThinkingLevel,
 } from "../../runtime/index.js";

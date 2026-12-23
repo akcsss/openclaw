@@ -657,7 +657,7 @@ describe("prepareEmbeddedAttemptStream", () => {
           beforeAgentFinalizeRevisionAttempts: 0,
         },
         activeSession: {
-          agent: new Agent({ streamFn: streamMocks.streamSimple }),
+          agent: new Agent({ streamFn: streamMocks.streamFn }),
           isStreaming: false,
           messages,
           pendingMessageCount: 0,
@@ -719,7 +719,7 @@ describe("prepareEmbeddedAttemptStream", () => {
       const prepared = prepareCatalogExecutor({
         attempt: { oneShotCliRun: true, contextTokenBudget: 128_000 },
         activeSession: {
-          agent: new Agent({ streamFn: streamMocks.streamSimple }),
+          agent: new Agent({ streamFn: streamMocks.streamFn }),
           isStreaming: false,
           messages: [],
           pendingMessageCount: 0,
@@ -763,7 +763,7 @@ describe("prepareEmbeddedAttemptStream", () => {
       const prepared = prepareCatalogExecutor({
         attempt: { oneShotCliRun: true, contextTokenBudget: 128_000 },
         activeSession: {
-          agent: new Agent({ streamFn: streamMocks.streamSimple }),
+          agent: new Agent({ streamFn: streamMocks.streamFn }),
           isStreaming: false,
           messages: [],
           pendingMessageCount: 0,
@@ -803,7 +803,7 @@ describe("prepareEmbeddedAttemptStream", () => {
   it("keeps already-started steering authoritative over finalization", async () => {
     let resolveSteer: (() => void) | undefined;
     const activeSession = {
-      agent: new Agent({ streamFn: streamMocks.streamSimple }),
+      agent: new Agent({ streamFn: streamMocks.streamFn }),
       isStreaming: false,
       messages: [],
       pendingMessageCount: 0,

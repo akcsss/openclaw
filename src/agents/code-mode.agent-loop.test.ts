@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Context } from "openclaw/plugin-sdk/llm";
+import type { Context } from "@openclaw/llm-core/types";
 import { afterEach, describe, expect, it, type TestContext, vi } from "vitest";
 import {
   makeAssistantMessage,

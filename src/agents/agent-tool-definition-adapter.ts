@@ -39,10 +39,7 @@ import {
 import type { ClientToolDefinition } from "./command/shared-types.js";
 import { readNodePermissionError } from "./node-permission-error.js";
 import { projectAgentToolDefinition } from "./prepared-tool-definition.js";
-import type {
-  AgentTool as AnyAgentTool,
-  NativeAgentToolResult as AgentToolResult,
-} from "./runtime/index.js";
+import type { AgentTool as AnyAgentTool, AgentToolResult } from "./runtime/index.js";
 import type { ToolDefinition } from "./sessions/index.js";
 import { isExecLikeToolName } from "./tool-error-summary.js";
 import { ToolInputError } from "./tool-input-error.js";

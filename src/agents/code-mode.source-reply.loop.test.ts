@@ -30,6 +30,7 @@ import {
 import { createQueuedAssistantStream } from "./test-helpers/assistant-event-stream.test-support.js";
 import { makeProviderModelFixture } from "./test-helpers/provider-model-fixture.js";
 import { readToolResultDetails } from "./tool-result-error.js";
+import type { AnyAgentTool } from "./tools/common.js";
 import { jsonResult } from "./tools/common.js";
 import { createMessageTool } from "./tools/message-tool-execution.js";
 
@@ -175,7 +176,7 @@ it.for([
       delivered.resolve();
       return result;
     });
-    const read = createReadTool(tempRoot);
+    const read: AnyAgentTool = createReadTool(tempRoot);
     const readSpy = vi.spyOn(read, "execute");
     function sibling(siblingName: string) {
       const started = createDeferred();

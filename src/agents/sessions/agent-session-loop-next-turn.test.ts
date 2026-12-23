@@ -267,7 +267,7 @@ describe("AgentSession queue and next-turn lifecycle correctness", () => {
       const replayed = await session.agent.convertToLlm(
         sessionManager.buildSessionContext().messages,
       );
-      const contextMessage = (messages: Context["messages"]) =>
+      const contextMessage = (messages: typeof replayed) =>
         messages.find((message) => JSON.stringify(message.content).includes(text));
       expect(contextMessage(requested)).toMatchObject({ role: "user", timestamp });
       expect(contextMessage(replayed)).toEqual(contextMessage(requested));

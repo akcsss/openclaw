@@ -11,10 +11,7 @@ import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { bindGatewayToolPolicyControl } from "./agent-tool-metadata.js";
 import type { HookContext } from "./agent-tools.before-tool-call.js";
 import { getToolResultSpillDetails } from "./embedded-agent-runner/tool-result-truncation.js";
-import type {
-  NativeAgentToolResult as AgentToolResult,
-  AgentToolUpdateCallback,
-} from "./runtime/index.js";
+import type { AgentToolResult, AgentToolUpdateCallback } from "./runtime/index.js";
 import { resolveToolResultFailureKind } from "./tool-result-error.js";
 import type { ToolResultBudget } from "./tool-result-limits.js";
 import {

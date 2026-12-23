@@ -8,7 +8,7 @@ import {
 } from "../agent-tools.before-tool-call.js";
 import { createAgentToolResultMiddlewareApplier } from "../harness/tool-result-middleware.js";
 import type { MemoryScribeWork } from "../knowledge-memory-scribe.js";
-import type { NativeAgentToolResult as AgentToolResult } from "../runtime/index.js";
+import type { AgentToolResult } from "../runtime/index.js";
 import type { ToolResultEvent } from "../sessions/extensions/types.js";
 import type { ExtensionFactory, SessionManager } from "../sessions/index.js";
 import { isToolResultError } from "../tool-result-error.js";

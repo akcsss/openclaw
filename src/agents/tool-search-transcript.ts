@@ -3,7 +3,7 @@ import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { copyInternalToolResultState } from "../../packages/agent-core/src/internal-hooks.js";
 import { markOwnedTranscriptPayload } from "../shared/transcript-payload-ownership.js";
 import { transferMcpCodeModeGuestResult } from "./mcp-content.js";
-import type { NativeAgentToolResult as AgentToolResult } from "./runtime/index.js";
+import type { AgentToolResult } from "./runtime/index.js";
 import { toToolSearchJsonSafe } from "./tool-search-json.js";
 import { readEncodedToolResultText } from "./tools/tool-results.js";
 

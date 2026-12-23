@@ -7,6 +7,7 @@ import {
   type ThinkingConfig,
   ThinkingLevel,
 } from "@google/genai";
+import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import {
   isGoogleGemini25ThinkingBudgetModel,
   isGoogleThinkingLevelModel,
@@ -18,6 +19,7 @@ import {
   PROVIDER_MODEL_INPUT,
   type ProviderStreamOptions,
   type ProviderContext,
+  type ProviderModel,
 } from "../provider-types.js";
 import {
   googleModelSupportsMinimalThinking,
@@ -73,6 +75,71 @@ export type GoogleGenerateContentClient = {
 type ClampedGoogleThinkingLevel = Exclude<AgentThinkingLevel, "xhigh" | "max">;
 type GoogleThinkingEffort = ClampedGoogleThinkingLevel | "xhigh";
 
+function mergeGoogleWireBody(
+  body: Record<string, unknown>,
+  overrides: Record<string, unknown>,
+): Record<string, unknown> {
+  const merged = { ...body, ...overrides };
+  for (const [key, value] of Object.entries(overrides)) {
+    const prior = body[key];
+    if (isRecord(prior) && isRecord(value)) {
+      merged[key] = mergeGoogleWireBody(prior, value);
+    }
+  }
+  return merged;
+}
+
+function toGoogleSdkWireEnvelope(requestParams: GenerateContentParameters): {
+  contents?: unknown;
+  [key: string]: unknown;
+} {
+  const {
+    abortSignal: _abortSignal,
+    httpOptions,
+    systemInstruction,
+    tools,
+    toolConfig,
+    cachedContent,
+    safetySettings,
+    labels,
+    ...generationConfig
+  } = requestParams.config ?? {};
+  const extraBody = httpOptions?.extraBody;
+  const wire: { contents?: unknown; [key: string]: unknown } = {
+    contents: requestParams.contents,
+  };
+  if (systemInstruction !== undefined) {
+    if (isRecord(systemInstruction) && Array.isArray(systemInstruction.parts)) {
+      wire.systemInstruction = systemInstruction;
+    } else {
+      const parts = Array.isArray(systemInstruction) ? systemInstruction : [systemInstruction];
+      wire.systemInstruction = {
+        role: "user",
+        parts: parts.map((part) => (typeof part === "string" ? { text: part } : part)),
+      };
+    }
+  }
+  if (tools !== undefined) {
+    wire.tools = tools;
+  }
+  if (toolConfig !== undefined) {
+    wire.toolConfig = toolConfig;
+  }
+  if (cachedContent !== undefined) {
+    wire.cachedContent = cachedContent;
+  }
+  if (safetySettings !== undefined) {
+    wire.safetySettings = safetySettings;
+  }
+  if (labels !== undefined) {
+    wire.labels = labels;
+  }
+  if (requestParams.config !== undefined) {
+    wire.generationConfig = generationConfig;
+  }
+  return isRecord(extraBody) ? mergeGoogleWireBody(wire, extraBody) : wire;
+}
+
 export async function runGoogleGenerateContentLifecycle<T extends GoogleApiType>(params: {
   stream: AssistantMessageEventStream;
   model: Model<T>;
@@ -108,7 +175,12 @@ export async function runGoogleGenerateContentLifecycle<T extends GoogleApiType>
     }
     if (audio) {
       restoreAudio?.(requestParams);
-      serializeGoogleRequest(requestParams, [], audio.historicalAudio, audio.toolAudio);
+      serializeGoogleRequest(
+        toGoogleSdkWireEnvelope(requestParams),
+        [],
+        audio.historicalAudio,
+        audio.toolAudio,
+      );
     }
     const googleStream = await client.models.generateContentStream(requestParams);
     const googleIterator = googleStream[Symbol.asyncIterator]();
@@ -139,15 +211,19 @@ type GoogleAudioSlots = {
 };
 
 export function buildGoogleGenerateContentParams<T extends GoogleApiType>(
-  model: Model<T>,
-  context: ProviderContext,
+  model: ProviderModel<T>,
+  context: Context | ProviderContext,
   options: GoogleProviderOptions = {},
   audio?: GoogleAudioSlots,
 ): Omit<GenerateContentParameters, "contents"> & { contents: Content[] } {
   const target = { ...model, input: options[PROVIDER_MODEL_INPUT] ?? model.input };
+  const slots =
+    audio ??
+    (target.input.includes("audio")
+      ? { historicalAudio: new WeakSet<object>(), toolAudio: new WeakSet<object>() }
+      : undefined);
   const contents: Content[] = projectGoogleMessages({
-    historicalAudio: audio?.historicalAudio,
-    toolAudio: audio?.toolAudio,
+    ...slots,
     model: target,
     messages: transformMessages(context.messages, target, (id) =>
       requiresGoogleToolCallId(model.id) ? id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64) : id,
@@ -199,11 +275,20 @@ export function buildGoogleGenerateContentParams<T extends GoogleApiType>(
     config.abortSignal = options.signal;
   }
 
-  return {
+  const requestParams = {
     model: model.id,
     contents,
     config,
   };
+  if (slots && !audio) {
+    serializeGoogleRequest(
+      toGoogleSdkWireEnvelope(requestParams),
+      [],
+      slots.historicalAudio,
+      slots.toolAudio,
+    );
+  }
+  return requestParams;
 }
 
 export function buildGoogleGenerationConfig(

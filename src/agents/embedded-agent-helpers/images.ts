@@ -2,7 +2,7 @@ import { asOptionalObjectRecord } from "@openclaw/normalization-core/record-coer
 import { isOwnedTranscriptPayload } from "../../config/sessions/transcript-json.js";
 import { freezeJsonSnapshot, isDeeplyFrozenPlainData } from "../../shared/immutable-data.js";
 import type { ImageSanitizationLimits } from "../image-sanitization.js";
-import type { AgentMessage, NativeAgentToolResult as AgentToolResult } from "../runtime/index.js";
+import type { AgentMessage, AgentToolResult } from "../runtime/index.js";
 import { stripThoughtSignatures } from "../thinking-signatures.js";
 import type { ToolCallIdMode } from "../tool-call-id.js";
 import { sanitizeToolCallIdsForCloudCodeAssist } from "../tool-call-id.js";

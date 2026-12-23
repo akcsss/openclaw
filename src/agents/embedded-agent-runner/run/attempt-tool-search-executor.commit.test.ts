@@ -19,7 +19,7 @@ import { buildExecExitOutcome } from "../../bash-tools.exec-output.js";
 import { buildExecForegroundResult } from "../../bash-tools.exec-support.js";
 import { collectFinishedProcess } from "../../bash-tools.process.js";
 import { createSubscribedSessionHarness } from "../../embedded-agent-subscribe.e2e-harness.js";
-import type { AgentToolResult } from "../../runtime/index.js";
+import type { AgentToolResult, StandardAgentToolResult } from "../../runtime/index.js";
 import { SessionManager } from "../../sessions/index.js";
 import {
   bindShellProcess,
@@ -305,7 +305,7 @@ it("counts only the invocation and result accepted by the subscribed executor", 
 it("rejects unsuccessful or unfinished reads on either side of result middleware", async () => {
   const ok = { content: [], details: { status: "ok" } };
   let raw: AgentToolResult<unknown> = ok;
-  let presented: AgentToolResult<unknown> = ok;
+  let presented: StandardAgentToolResult<unknown> = ok;
   const registry = createEmptyPluginRegistry();
   const handler = () => ({ result: presented });
   registry.agentToolResultMiddlewares.push({
@@ -396,8 +396,8 @@ function createShellRuntime(
     ) => AgentToolResult<unknown> | Promise<AgentToolResult<unknown>>;
     raw?: (result: AgentToolResult<unknown>, callId: string) => AgentToolResult<unknown>;
     present?: (
-      result: AgentToolResult<unknown>,
-    ) => AgentToolResult<unknown> | Promise<AgentToolResult<unknown>>;
+      result: StandardAgentToolResult<unknown>,
+    ) => StandardAgentToolResult<unknown> | Promise<StandardAgentToolResult<unknown>>;
     wrap?: (native: ToolSearchCatalogToolExecutor) => ToolSearchCatalogToolExecutor;
   } = {},
 ) {
@@ -454,7 +454,7 @@ function createShellRuntime(
     resolveToolSearchConfig(),
   );
   const registry = createEmptyPluginRegistry();
-  const handler = async ({ result }: { result: AgentToolResult<unknown> }) => ({
+  const handler = async ({ result }: { result: StandardAgentToolResult<unknown> }) => ({
     result:
       (await options.present?.(result)) ??
       Object.assign({}, result, {

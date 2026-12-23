@@ -36,11 +36,7 @@ import {
   resolveContainerPathCandidate,
   resolveSandboxPathMapping,
 } from "./path-policy.js";
-import type {
-  AgentTool,
-  AgentToolResult as StandardAgentToolResult,
-  NativeAgentToolResult as AgentToolResult,
-} from "./runtime/index.js";
+import type { AgentTool, StandardAgentToolResult, AgentToolResult } from "./runtime/index.js";
 import type { SandboxFsBridge } from "./sandbox/fs-bridge.js";
 import {
   createEditTool,

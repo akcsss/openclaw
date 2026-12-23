@@ -2,16 +2,16 @@ import type { GetPromptResult } from "@modelcontextprotocol/client";
 import { stableStringify } from "@openclaw/normalization-core";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { createMcpStructuredContentMirrorMatcher } from "./mcp-structured-mirror.js";
-import type { AgentToolResult, NativeAgentToolResult } from "./runtime/index.js";
+import type { StandardAgentToolResult, AgentToolResult } from "./runtime/index.js";
 import { readToolExecutionRefusal } from "./tool-effect-receipt.js";
 import { isToolResultError } from "./tool-result-error.js";
 import { toToolSearchJsonSafe } from "./tool-search-json.js";
 
-type McpAgentContentBlock = AgentToolResult<unknown>["content"][number];
+type McpAgentContentBlock = StandardAgentToolResult<unknown>["content"][number];
 
-const mcpCodeModeGuestResults = new WeakMap<NativeAgentToolResult<unknown>, unknown>();
+const mcpCodeModeGuestResults = new WeakMap<AgentToolResult<unknown>, unknown>();
 
-export function setMcpCodeModeGuestResult<T extends NativeAgentToolResult<unknown>>(
+export function setMcpCodeModeGuestResult<T extends AgentToolResult<unknown>>(
   result: T,
   value: unknown,
 ): T {
@@ -19,7 +19,7 @@ export function setMcpCodeModeGuestResult<T extends NativeAgentToolResult<unknow
   return result;
 }
 
-export function setMcpCodeModeGuestResultFromAgentResult<T extends NativeAgentToolResult<unknown>>(
+export function setMcpCodeModeGuestResultFromAgentResult<T extends AgentToolResult<unknown>>(
   result: T,
 ): T {
   return setMcpCodeModeGuestResult(result, {
@@ -28,14 +28,14 @@ export function setMcpCodeModeGuestResultFromAgentResult<T extends NativeAgentTo
   });
 }
 
-export function peekMcpCodeModeGuestResult(result: NativeAgentToolResult<unknown>): unknown {
+export function peekMcpCodeModeGuestResult(result: AgentToolResult<unknown>): unknown {
   return mcpCodeModeGuestResults.has(result)
     ? toToolSearchJsonSafe(mcpCodeModeGuestResults.get(result))
     : undefined;
 }
 
-export function transferMcpCodeModeGuestResult<T extends NativeAgentToolResult<unknown>>(
-  source: NativeAgentToolResult<unknown>,
+export function transferMcpCodeModeGuestResult<T extends AgentToolResult<unknown>>(
+  source: AgentToolResult<unknown>,
   target: T,
 ): T {
   if (mcpCodeModeGuestResults.has(source)) {
@@ -45,7 +45,7 @@ export function transferMcpCodeModeGuestResult<T extends NativeAgentToolResult<u
   return target;
 }
 
-export function consumeMcpCodeModeGuestResult(result: NativeAgentToolResult<unknown>): unknown {
+export function consumeMcpCodeModeGuestResult(result: AgentToolResult<unknown>): unknown {
   const value = mcpCodeModeGuestResults.get(result);
   if (!mcpCodeModeGuestResults.delete(result)) {
     return undefined;
@@ -61,7 +61,7 @@ export function projectMcpJsonAgentToolResult(params: {
   serverName: string;
   operation: string;
   value: unknown;
-}): AgentToolResult<unknown> {
+}): StandardAgentToolResult<unknown> {
   const publicValue = toToolSearchJsonSafe(
     params.operation === "resources_list" && Array.isArray(params.value)
       ? { resources: params.value }
@@ -72,7 +72,7 @@ export function projectMcpJsonAgentToolResult(params: {
   if (isRecord(publicValue)) {
     delete publicValue._meta;
   }
-  const result: AgentToolResult<unknown> = {
+  const result: StandardAgentToolResult<unknown> = {
     content: [
       {
         type: "text",
@@ -142,7 +142,7 @@ function mcpContentBlockToAgentContent(block: unknown): McpAgentContentBlock {
 function projectMcpCallToolResultContent(
   sourceContent: unknown[],
   structuredContent: unknown,
-): { content: AgentToolResult<unknown>["content"]; unprojectable?: true } {
+): { content: StandardAgentToolResult<unknown>["content"]; unprojectable?: true } {
   if (isRecord(structuredContent)) {
     try {
       const isStructuredMirror = createMcpStructuredContentMirrorMatcher(structuredContent);
@@ -184,13 +184,13 @@ function projectMcpCallToolResultContent(
 export function projectMcpCallToolResult(
   result: { content?: unknown; structuredContent?: unknown; isError?: unknown },
   details: Record<string, unknown> = {},
-): AgentToolResult<unknown> {
+): StandardAgentToolResult<unknown> {
   const sourceContent = Array.isArray(result.content) ? result.content : [];
   const projectedContent = projectMcpCallToolResultContent(sourceContent, result.structuredContent);
   const unprojectable = projectedContent.unprojectable === true;
   const isError = result.isError === true || unprojectable;
   const content = projectedContent.content;
-  const projected: AgentToolResult<unknown> = {
+  const projected: StandardAgentToolResult<unknown> = {
     content:
       content.length > 0
         ? content
@@ -222,7 +222,7 @@ export function projectMcpCallToolResult(
 export function projectMcpGetPromptResult(
   result: GetPromptResult,
   details: Record<string, unknown>,
-): AgentToolResult<unknown> {
+): StandardAgentToolResult<unknown> {
   const content = result.messages.flatMap(({ role, content: block }) => [
     { type: "text", text: `${role}:` },
     block,

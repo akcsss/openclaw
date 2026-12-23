@@ -5,7 +5,7 @@ import { rewrapToolWithBeforeToolCallHook } from "../../agents/agent-tools.befor
 import { runWithToolExecutionValidation } from "../../agents/agent-tools.execution-validation.js";
 import { getBeforeToolCallHookContext } from "../../agents/before-tool-call-metadata.js";
 import { runAgentHarnessAfterToolCallHook } from "../../agents/harness/hook-helpers.js";
-import type { NativeAgentToolResult as AgentToolResult } from "../../agents/runtime/index.js";
+import type { AgentToolResult } from "../../agents/runtime/index.js";
 import type { buildSubagentExecutionSessionSpawnContext } from "../../agents/subagents/spawn/subagent-spawn-execution-identity.js";
 import type { AnyAgentTool } from "../../agents/tools/common.js";
 import { withGatewayToolCallerIdentity } from "../../agents/tools/gateway-caller-context.js";

@@ -514,7 +514,9 @@ describe("installSessionToolResultGuard", () => {
       };
       await sm.appendMessageAsync(live);
       expect(live.content).toEqual([audio]);
-      expect(sm.buildSessionContext().messages.at(-1)?.content).toEqual([
+      const saved = sm.buildSessionContext().messages.at(-1);
+      expect(saved?.role).toBe("toolResult");
+      expect(saved?.role === "toolResult" && saved.content).toEqual([
         { type: "text", text: "[Audio omitted from session history]" },
       ]);
     },

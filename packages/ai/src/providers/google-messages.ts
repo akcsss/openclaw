@@ -22,6 +22,10 @@ import { describeToolResultMediaPlaceholder, extractToolResultText } from "./too
 type GoogleContentPart = Part & Record<string, unknown>;
 type GoogleContent = { role: string; parts: GoogleContentPart[] };
 const GEMINI_THOUGHT_SIGNATURE_VALIDATOR_SKIP = "skip_thought_signature_validator";
+const GOOGLE_GENERATE_CONTENT_AUDIO_APIS: ReadonlySet<string> = new Set([
+  "google-generative-ai",
+  "google-vertex",
+]);
 
 function resolveThoughtSignature(value: string | undefined): string | undefined {
   return value && value.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(value)
@@ -97,7 +101,8 @@ export function projectGoogleMessages(params: {
     activeToolResultParts = undefined;
   };
 
-  const supportsAudio = model.api === "google-generative-ai" && model.input.includes("audio");
+  const supportsAudio =
+    GOOGLE_GENERATE_CONTENT_AUDIO_APIS.has(model.api) && model.input.includes("audio");
   const toolTurns = params.toolAudio ? new WeakSet<object>() : undefined;
   for (const msg of projectToolAudio(transformedMessages, supportsAudio, toolTurns)) {
     if (msg.role !== "toolResult") {
@@ -289,6 +294,13 @@ export function projectGoogleMessages(params: {
   }
   return contents;
 }
+
+export {
+  assertGoogleRequestSize,
+  fitGoogleAudioHistory,
+  GOOGLE_REQUEST_BYTES_EXCLUSIVE,
+  replaceGooglePartWithText,
+} from "./google-request-body.js";
 
 /**
  * Convert tools to Gemini function declarations format.

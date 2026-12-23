@@ -5,6 +5,10 @@ import {
 } from "@openclaw/ai/provider-types";
 import { standardStreamContext, type Context } from "@openclaw/llm-core/types";
 import type { StreamFn } from "openclaw/plugin-sdk/agent-core";
+import {
+  readPersistedMediaFacts,
+  readRuntimePromptMediaFacts,
+} from "../../../media/media-facts.js";
 import type { AgentMessage } from "../../runtime/index.js";
 
 type MessageTransform = (
@@ -35,12 +39,13 @@ export function wrapStreamFnWithMessageTransform(
             messages: nextMessages as typeof context.messages,
           }
         : context;
+    const standard = standardStreamContext(nextContext);
     if (!materializeProviderContext) {
-      return streamFn(model, standardStreamContext(nextContext), options);
+      return streamFn(model, standard, options);
     }
+    const incoming = options?.[PROVIDER_CONTEXT_HANDOFF];
     let providerContext: Promise<ProviderContext> | undefined;
     const materialize = async () => {
-      const incoming = options?.[PROVIDER_CONTEXT_HANDOFF];
       let source = nextContext;
       if (incoming) {
         const original = await incoming();
@@ -71,7 +76,17 @@ export function wrapStreamFnWithMessageTransform(
       options?.signal?.throwIfAborted();
       return (providerContext ??= materialize());
     };
-    return streamFn(model, standardStreamContext(nextContext), {
+    handoff.hasAudio = () =>
+      standard !== nextContext ||
+      (incoming !== undefined && incoming.hasAudio?.() !== false) ||
+      nextContext.messages.some(
+        (message) =>
+          message.role === "user" &&
+          (readRuntimePromptMediaFacts(message) ?? readPersistedMediaFacts(message))?.some(
+            (fact) => fact.nativeAudio === true,
+          ),
+      );
+    return streamFn(model, standard, {
       ...options,
       [PROVIDER_CONTEXT_HANDOFF]: handoff,
     } as ProviderStreamOptions & NonNullable<Parameters<StreamFn>[2]>);

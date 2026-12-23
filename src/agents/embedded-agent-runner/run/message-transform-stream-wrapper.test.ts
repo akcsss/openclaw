@@ -161,7 +161,31 @@ describe("direct provider context handoff", () => {
       }
       expect(JSON.stringify(resolved)).not.toContain(stateDir);
       expect(JSON.stringify(context)).toBe(originalJson);
+      expect(providerOptions?.[PROVIDER_CONTEXT_HANDOFF]?.hasAudio?.()).toBe(false);
       await expect(providerOptions?.[PROVIDER_CONTEXT_HANDOFF]?.()).resolves.toBe(resolved);
+      expect(materialize).toHaveBeenCalledTimes(1);
+      const history = {
+        role: "user" as const,
+        timestamp: 1,
+        content: "",
+        __openclaw: {
+          media: [{ nativeAudio: true, contentType: "audio/wav", path: "/workspace/old.wav" }],
+        },
+      };
+      const followUp = { role: "user" as const, content: "next", timestamp: 2 };
+      const probe = wrapStreamFnWithMessageTransform(
+        (_model, _context, options: ProviderStreamOptions | undefined) => {
+          expect(options?.[PROVIDER_CONTEXT_HANDOFF]?.hasAudio?.()).toBe(true);
+          return createAssistantMessageEventStream();
+        },
+        (messages) => messages,
+        materialize,
+      );
+      void probe(model, { messages: [history, followUp] }, {});
+      attachRuntimePromptMediaFacts(followUp, [
+        { nativeAudio: true, contentType: "audio/wav", path: "/workspace/current.wav" },
+      ]);
+      void probe(model, { messages: [followUp] }, {});
       expect(materialize).toHaveBeenCalledTimes(1);
     } finally {
       env.restore();
@@ -428,15 +452,21 @@ it("keeps tool recordings out of the legacy stream context and available in the 
     maxTokens: 512,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   };
-  void wrapStreamFnWithMessageTransform(
+  const wrapped = wrapStreamFnWithMessageTransform(
     stream,
     (m) => m,
     async (input) => input.context,
-  )(model, context, {});
+  );
+  void wrapped(model, context, {});
   const call = stream.mock.calls.at(0);
   if (!call) {
     throw new Error("Missing stream invocation");
   }
+  const options: ProviderStreamOptions | undefined = call[2];
+  expect(options?.[PROVIDER_CONTEXT_HANDOFF]?.hasAudio?.()).toBe(true);
+  void wrapped(model, call[1], options);
+  const nested: ProviderStreamOptions | undefined = stream.mock.calls[1]?.[2];
+  expect(nested?.[PROVIDER_CONTEXT_HANDOFF]?.hasAudio?.()).toBe(true);
   expect(call[1].messages[0]?.content).toEqual([
     text("Read audio"),
     text("(audio omitted: provider does not support audio input)"),

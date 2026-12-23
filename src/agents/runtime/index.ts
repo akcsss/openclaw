@@ -17,7 +17,7 @@ export type {
   AgentMessage,
   AgentOptions,
   AgentState,
-  AgentToolResult,
+  AgentToolResult as StandardAgentToolResult,
   CompactionPreparation,
   CompactionResult,
   SessionTreeEntry,
@@ -26,6 +26,6 @@ export type {
 } from "../../plugin-sdk/agent-core.js";
 export type {
   AgentTool,
-  AgentToolResult as NativeAgentToolResult,
+  AgentToolResult,
   AgentToolUpdateCallback,
 } from "../../../packages/agent-core/src/types.js";

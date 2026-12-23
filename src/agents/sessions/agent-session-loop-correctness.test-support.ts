@@ -13,6 +13,7 @@ import { AgentSession } from "./agent-session.js";
 import { AuthStorage } from "./auth-storage.js";
 import type { ExtensionEvent, ThinkingLevelSelectEvent } from "./extensions/types.js";
 import { ModelRegistry, type ProviderConfigInput } from "./model-registry.js";
+import { adaptProviderStream } from "./provider-config.js";
 import { createAgentSession, type CreateAgentSessionOptions } from "./sdk.js";
 import { SessionManager } from "./session-manager.js";
 import { SettingsManager } from "./settings-manager.js";
@@ -21,7 +22,10 @@ type TestStreamSimple = NonNullable<ProviderConfigInput["streamSimple"]>;
 const hoistedStreamMocks = vi.hoisted(() => ({
   streamSimple: vi.fn<TestStreamSimple>(),
 }));
-export const streamMocks = hoistedStreamMocks;
+export const streamMocks = {
+  ...hoistedStreamMocks,
+  streamFn: adaptProviderStream(hoistedStreamMocks.streamSimple),
+};
 
 export const testModel = makeProviderModelFixture({
   id: "test-model",

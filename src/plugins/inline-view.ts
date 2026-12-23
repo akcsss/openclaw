@@ -1,5 +1,5 @@
 import { asOptionalRecord } from "@openclaw/normalization-core/record-coerce";
-import type { NativeAgentToolResult as AgentToolResult } from "../agents/runtime/index.js";
+import type { AgentToolResult } from "../agents/runtime/index.js";
 import {
   PLUGIN_INLINE_VIEW_MAX_BYTES,
   isPluginInlineViewVersion,

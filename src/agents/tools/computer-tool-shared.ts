@@ -3,7 +3,7 @@ import type {
   ComputerUseCapabilityDescriptor,
   ComputerUseV2ActionName,
 } from "../../plugins/computer-use-contract.js";
-import type { AgentMessage, NativeAgentToolResult as AgentToolResult } from "../runtime/index.js";
+import type { AgentMessage, AgentToolResult } from "../runtime/index.js";
 
 export const COMPUTER_ACT_COMMAND = "computer.act";
 export const SCREEN_SNAPSHOT_COMMAND = "screen.snapshot";

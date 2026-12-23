@@ -9,6 +9,7 @@ import {
 } from "../sessions/agent-session-loop-correctness.test-support.js";
 import { checkpointText } from "../sessions/compaction/checkpoint.test-support.js";
 import type { ProviderConfigInput } from "../sessions/model-registry.js";
+import { adaptProviderStream } from "../sessions/provider-config.js";
 import type { loadCompactHooksHarness } from "./compact.hooks.harness.js";
 
 type FixtureDependencies = {
@@ -134,7 +135,7 @@ export async function createDelegateCompactionFixture(
     modelRegistry,
   }));
   vi.mocked(streamResolution.resolveEmbeddedAgentStream).mockReturnValue({
-    streamFn: stream,
+    streamFn: adaptProviderStream(stream),
     strategy: "session-custom",
   });
   applyExtraParamsToAgentMock.mockReturnValue({ effectiveExtraParams: {} });

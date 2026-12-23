@@ -3,7 +3,7 @@ import { GOOGLE_VIDEO_SLOT_OMISSION } from "./google-video-slots.js";
 
 type GoogleGenerateContentRequest = { contents?: unknown };
 
-const GOOGLE_REQUEST_BYTES_EXCLUSIVE = 20_000_000;
+export const GOOGLE_REQUEST_BYTES_EXCLUSIVE = 20_000_000;
 
 export function assertGoogleRequestSize(bytes: number): void {
   if (bytes >= GOOGLE_REQUEST_BYTES_EXCLUSIVE) {
@@ -89,15 +89,23 @@ export function serializeGoogleRequest(
   if (bytes < GOOGLE_REQUEST_BYTES_EXCLUSIVE) {
     return body;
   }
-  return fitGoogleAudio(request, bytes, historicalAudio, toolAudio);
+  return fitGoogleAudioHistory(request, bytes, historicalAudio, undefined, toolAudio);
 }
 
-function fitGoogleAudio(
+export function fitGoogleAudioHistory(
   request: GoogleGenerateContentRequest,
   initialBytes: number,
   historicalAudio?: WeakSet<object>,
+  originalContents?: unknown,
   toolAudio?: WeakSet<object>,
 ): string {
+  if (originalContents !== request.contents && historicalAudio && Array.isArray(originalContents)) {
+    captureGoogleAudioSlots(
+      { contents: originalContents },
+      historicalAudio,
+      toolAudio ?? new WeakSet(),
+    )(request);
+  }
   let bytes = initialBytes;
   const turns = Array.isArray(request.contents) ? request.contents : [];
   const tools: { turnIndex: number; part: Record<string, unknown>; bytes: number }[] = [];

@@ -61,7 +61,7 @@ export function prepareCatalogExecutor(options?: {
   const activeSession =
     options?.activeSession ??
     ({
-      agent: new Agent({ streamFn: streamMocks.streamSimple }),
+      agent: new Agent({ streamFn: streamMocks.streamFn }),
       isStreaming: false,
       sessionManager: options?.sessionManager ?? SessionManager.inMemory(),
       subscribe: () => () => {},
