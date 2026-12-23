@@ -6,6 +6,7 @@ import {
 import { parseDirectoryEntries, type DirectoryEntry } from "../../infra/directory-entries.js";
 import { FsSafeError } from "../../infra/fs-safe.js";
 import { assertNotOpenClawIdKey, omitOpenClawIdKeys } from "../openclaw-id-key-path.js";
+import { hasNonTextHeader } from "../sessions/tools/read-attachment.js";
 import type {
   SandboxBackendCommandParams,
   SandboxBackendCommandResult,
@@ -15,6 +16,7 @@ import { SANDBOX_FILE_IDENTITY } from "./file-mutation-identity.js";
 import {
   buildPinnedMutationArgs,
   PINNED_MUTATION_ACTION_LABELS,
+  SANDBOX_PINNED_CONTENT_READ_PYTHON_SHELL_LITERAL,
   SANDBOX_PINNED_MUTATION_PYTHON_SHELL_LITERAL,
   SANDBOX_PINNED_READ_PYTHON_SHELL_LITERAL,
   SANDBOX_PINNED_READ_TOO_LARGE_EXIT_CODE,
@@ -110,8 +112,25 @@ class RemoteShellSandboxFsBridge implements SandboxFsBridge {
     return (await this.readFileWithSource(params)).data;
   }
 
+  async readFileWithContentLimit(
+    params: Parameters<NonNullable<SandboxFsBridge["readFileWithContentLimit"]>>[0],
+  ): Promise<Buffer> {
+    const { limitBytes, maxBytes } = params;
+    if (!Number.isSafeInteger(limitBytes) || limitBytes < 0) {
+      throw new RangeError("Sandbox file read limit must be a non-negative safe integer.");
+    }
+    if (maxBytes !== undefined && maxBytes <= limitBytes) {
+      return this.readFile(params);
+    }
+    if (params.appliesTo !== hasNonTextHeader || limitBytes === 0) {
+      return this.readFile({ ...params, maxBytes: limitBytes });
+    }
+    return (await this.readFileWithSource(params, limitBytes)).data;
+  }
+
   async readFileWithSource(
     params: Parameters<SandboxFsBridge["readFile"]>[0],
+    nonTextLimit?: number,
   ): ReturnType<NonNullable<SandboxFsBridge["readFileWithSource"]>> {
     if (
       params.maxBytes !== undefined &&
@@ -135,6 +154,7 @@ class RemoteShellSandboxFsBridge implements SandboxFsBridge {
         pinned,
         maxBytes: params.maxBytes,
       }),
+      nonTextLimit,
       signal: params.signal,
       allowFailure: true,
     });
@@ -718,16 +738,21 @@ class RemoteShellSandboxFsBridge implements SandboxFsBridge {
     stdin?: Buffer | string;
     signal?: AbortSignal;
     allowFailure?: boolean;
+    nonTextLimit?: number;
   }): Promise<SandboxBackendCommandResult> {
+    const { nonTextLimit, ...command } = params;
     const pythonScript =
-      params.args[0] === "read"
-        ? SANDBOX_PINNED_READ_PYTHON_SHELL_LITERAL
-        : SANDBOX_PINNED_MUTATION_PYTHON_SHELL_LITERAL;
+      nonTextLimit !== undefined
+        ? SANDBOX_PINNED_CONTENT_READ_PYTHON_SHELL_LITERAL
+        : params.args[0] === "read"
+          ? SANDBOX_PINNED_READ_PYTHON_SHELL_LITERAL
+          : SANDBOX_PINNED_MUTATION_PYTHON_SHELL_LITERAL;
     return await this.runtime.runRemoteShellScript({
       script: ["set -eu", `python_script=${pythonScript}`, 'python3 -c "$python_script" "$@"'].join(
         "\n",
       ),
-      ...params,
+      ...command,
+      args: nonTextLimit === undefined ? command.args : [...command.args, String(nonTextLimit)],
     });
   }
 }

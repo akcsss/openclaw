@@ -65,7 +65,7 @@ const { truncateOversizedToolResultsInMessages } =
   await import("../../src/agents/embedded-agent-runner/tool-result-truncation.js");
 const { SessionManager } = await import("../../src/agents/sessions/session-manager.js");
 const { SettingsManager } = await import("../../src/agents/sessions/settings-manager.js");
-const { convertToLlm } = await import("../../src/agents/sessions/messages.js");
+const { convertToStandardMessages } = await import("../../src/agents/sessions/messages.js");
 const { makeProviderModelFixture } =
   await import("../../src/agents/test-helpers/provider-model-fixture.js");
 const { freezeTranscriptSnapshot } =
@@ -351,7 +351,7 @@ function createPipeline(history: AgentMessage[]) {
       stamp("prompt", promptStarted);
       const boundaryStarted = process.threadCpuUsage();
       const normalize = createLlmBoundaryMessageNormalizer({ timezone: "UTC" });
-      const messages = convertToLlm(
+      const messages = convertToStandardMessages(
         normalize([...projected.messages, runtimeUser], {
           sessionVersion: 4,
           userTranscriptContexts,

@@ -1,6 +1,6 @@
 import { IMAGE_BLOCK_TOKENS } from "openclaw/plugin-sdk/agent-core";
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import {
+  type AgentMessage,
   assembleHarnessContextEngine,
   CODEX_APP_SERVER_CONTEXT_ENGINE_HOST,
   embeddedAgentLog,

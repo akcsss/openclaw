@@ -1,7 +1,7 @@
-import type { AgentMessage, StreamFn } from "openclaw/plugin-sdk/agent-core";
 import { createAssistantMessageEventStream, type AssistantMessage } from "openclaw/plugin-sdk/llm";
 import { describe, expect, it, vi } from "vitest";
 import { createDeferred } from "../../../test/helpers/promise.js";
+import type { AgentMessage, StreamFn } from "../runtime/index.js";
 import {
   castAgentMessage,
   makeAgentAssistantMessage,

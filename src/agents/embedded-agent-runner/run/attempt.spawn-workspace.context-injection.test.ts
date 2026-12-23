@@ -1,9 +1,9 @@
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { describe, expect, it, vi } from "vitest";
 import { filterHeartbeatTranscriptArtifacts } from "../../../auto-reply/heartbeat-filter.js";
 import { HEARTBEAT_PROMPT } from "../../../auto-reply/heartbeat.js";
 import type { ContextEngine } from "../../../context-engine/types.js";
 import { assembleHarnessContextEngine } from "../../harness/context-engine-lifecycle.js";
+import type { AgentMessage } from "../../runtime/index.js";
 import { limitHistoryTurns } from "../history.js";
 import { createToolResultPromptProjectionState } from "../session-prompt-state.js";
 import { appendAttemptCacheTtlIfNeeded } from "./attempt-thread-helpers.js";

@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   assertNoSymlinkParents,
   isPathInside,
+  readFileHandleBounded,
   root as fsRoot,
 } from "openclaw/plugin-sdk/file-access-runtime";
 import { lstatIfExists } from "openclaw/plugin-sdk/path-existence-runtime";
@@ -51,14 +52,49 @@ export class OpenShellFsBridge implements SandboxFsBridge {
   }
 
   async readFile(params: Parameters<SandboxFsBridge["readFile"]>[0]): Promise<Buffer> {
+    return this.readLocalFile(params);
+  }
+
+  async readFileWithContentLimit(
+    params: Parameters<NonNullable<SandboxFsBridge["readFileWithContentLimit"]>>[0],
+  ): Promise<Buffer> {
+    return this.readLocalFile(params, params);
+  }
+
+  private async readLocalFile(
+    params: Parameters<SandboxFsBridge["readFile"]>[0],
+    limit?: Parameters<NonNullable<SandboxFsBridge["readFileWithContentLimit"]>>[0],
+  ): Promise<Buffer> {
     const target = this.resolveTarget(params);
     const hostPath = target.hostPath;
     try {
       const root = await fsRoot(target.mountHostRoot);
+      const relativePath = relativeToRoot(target, hostPath);
+      const hardLimit = params.maxBytes ?? Infinity;
+      if (limit && limit.limitBytes < hardLimit) {
+        const { handle, stat } = await root.open(relativePath, { hardlinks: "reject" });
+        try {
+          params.signal?.throwIfAborted();
+          let maxBytes = limit.limitBytes;
+          if (stat.size > maxBytes && stat.size <= hardLimit) {
+            const prefix = Buffer.alloc(Math.min(4096, maxBytes));
+            const { bytesRead } = await handle.read(prefix, 0, prefix.length, 0);
+            if (bytesRead === prefix.length && !limit.appliesTo(prefix)) {
+              maxBytes = hardLimit;
+            }
+          }
+          if (stat.size > maxBytes) {
+            throw new FsSafeError("too-large", "Sandbox file exceeds the bounded read limit.");
+          }
+          return await readFileHandleBounded(handle, maxBytes);
+        } finally {
+          await handle.close();
+        }
+      }
       return (
-        await root.read(relativeToRoot(target, hostPath), {
+        await root.read(relativePath, {
           hardlinks: "reject",
-          maxBytes: params.maxBytes ?? Infinity,
+          maxBytes: hardLimit,
         })
       ).buffer;
     } catch (err) {

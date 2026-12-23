@@ -1,3 +1,4 @@
+import { AUDIO_OMISSION, toolAudioNotice } from "@openclaw/llm-core/types";
 import type { AiTransportHost } from "./host.js";
 import { hasMediaPayload } from "./media-payload.js";
 import { transportMedia } from "./provider-types.js";
@@ -9,11 +10,10 @@ import type {
   ProviderMessage,
   ProviderModel,
 } from "./provider-types.js";
-import { toolAudioNotice } from "./providers/tool-result-text.js";
 import { transformMessages } from "./transcript-transform.js";
 import type { NativeMessage as Message, Model as CanonicalModel } from "./types.js";
 
-export const AUDIO_OMISSION = "(audio omitted: provider does not support audio input)";
+export { AUDIO_OMISSION };
 const omissions = {
   image: "(image omitted: model does not support images)",
   video: "(video omitted: provider does not support video input)",

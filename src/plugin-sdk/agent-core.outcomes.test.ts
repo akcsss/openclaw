@@ -6,6 +6,7 @@ import {
   makeTool,
 } from "../../packages/agent-core/src/agent-loop.test-support.js";
 import { attachInternalToolExecutionPreparer } from "../../packages/agent-core/src/internal-hooks.js";
+import type { AgentEvent as NativeAgentEvent } from "../../packages/agent-core/src/types.js";
 import { toToolDefinitions } from "../agents/agent-tool-definition-adapter.js";
 import { wrapToolDefinition } from "../agents/sessions/tools/tool-definition-wrapper.js";
 import { decodePostgresError } from "../infra/postgres-sync/protocol.js";
@@ -14,12 +15,37 @@ import { createAssistantMessageEventStream } from "../llm/utils/event-stream.js"
 import {
   Agent,
   compact,
+  convertToLlm,
   DEFAULT_COMPACTION_SETTINGS,
   generateSummary,
   shouldCompact,
   type AgentEvent,
 } from "./agent-core.js";
 import { Agent as RuntimeAgent } from "./agent-core.runtime.js";
+
+it("observes native steering through the SDK prototype and keeps recordings in the host history", () => {
+  const clip = { type: "audio" as const, mimeType: "audio/wav", data: "Y2xpcA==" };
+  const result = {
+    role: "toolResult" as const,
+    toolName: "read",
+    toolCallId: "audio",
+    content: [clip],
+    isError: false,
+    timestamp: 1,
+  };
+  const agent = new RuntimeAgent({ initialState: { messages: [result] } });
+  const observed = vi.spyOn(Agent.prototype, "admitSteeringMessage");
+  try {
+    agent.steer({ role: "user", content: "continue", timestamp: 2 });
+    expect(observed).toHaveBeenCalledOnce();
+    expect(convertToLlm(agent.state.messages)[0]?.content).toEqual([
+      { type: "text", text: expect.stringContaining("audio omitted") },
+    ]);
+    expect(agent.state.messages[0]).toMatchObject({ role: "toolResult", content: [clip] });
+  } finally {
+    observed.mockRestore();
+  }
+});
 
 const admissionFailurePhases = [
   "prepare-throw",
@@ -194,7 +220,7 @@ it.each([
     },
     streamFn,
   });
-  const events: AgentEvent[] = [];
+  const events: NativeAgentEvent[] = [];
   agent.subscribe((event) => {
     events.push(event);
   });

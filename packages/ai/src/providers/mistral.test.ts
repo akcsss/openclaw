@@ -5,7 +5,9 @@ import {
 } from "@mistralai/mistralai/models/components";
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDeferred } from "../../../../test/helpers/promise.js";
+import { createApiRegistry } from "../api-registry.js";
 import { configureAiTransportHost } from "../host.js";
+import { PROVIDER_CONTEXT_HANDOFF, PROVIDER_MODEL_INPUT } from "../provider-types.js";
 import { createAssistantOutput } from "../transports/assistant-output.js";
 import { withProviderAcceptanceObserver } from "../transports/transport-stream-shared.js";
 import type { Context } from "../types.js";
@@ -60,6 +62,7 @@ vi.mock("@mistralai/mistralai/sdk/chat", () => {
 
 import { streamMistral, streamSimpleMistral } from "./mistral.js";
 import { makeProviderModel } from "./provider-model.test-support.js";
+import { buildBaseOptions } from "./simple-options.js";
 
 const makeMistralModel = () =>
   makeProviderModel("mistral-conversations", "mistral", "mistral-large-latest", {
@@ -594,6 +597,42 @@ describe("Mistral provider", () => {
     });
   });
 
+  it.each([true, false])(
+    "preserves registered tool output with base options (audio: %s)",
+    async (audio) => {
+      const model = makeMistralModel();
+      const registry = createApiRegistry();
+      registry.registerApiProvider({
+        api: model.api,
+        stream: streamMistral,
+        streamSimple: streamSimpleMistral,
+      });
+      const provider = registry.getApiProvider(model.api);
+      assert(provider);
+      const structured = { type: "json", value: 42 };
+      const recording = { type: "audio", mimeType: "audio/wav", data: "UklGRg==" };
+      const source = makeMistralToolResultContext("listen", [structured, recording]);
+      const options = buildBaseOptions(model, {
+        apiKey: "fixture",
+        [PROVIDER_MODEL_INPUT]: audio ? ["text", "audio"] : ["text"],
+      });
+      await provider.stream(model, source, options).result();
+      const text = JSON.stringify(structured);
+      expect(toolMessage()?.content).toEqual([
+        {
+          type: "text",
+          text: audio ? text : `(audio omitted: provider does not support audio input)\n${text}`,
+        },
+      ]);
+      if (audio) {
+        expect(payload().messages.at(-1)?.content).toContainEqual({
+          type: "input_audio",
+          inputAudio: recording.data,
+        });
+      }
+    },
+  );
+
   it("preserves tool-result boundary whitespace in the request payload", async () => {
     await runMistralFixture(
       makeMistralToolResultContext("read_file", [{ type: "text", text: "  indented\n" }]),
@@ -618,7 +657,6 @@ describe("Mistral provider", () => {
   });
 
   it("serializes Mistral AudioChunk input_audio only when audio input is admitted", async () => {
-    const { PROVIDER_CONTEXT_HANDOFF, PROVIDER_MODEL_INPUT } = await import("../provider-types.js");
     const handoff = vi.fn(async () => ({
       messages: [
         {

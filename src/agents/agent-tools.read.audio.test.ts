@@ -137,6 +137,25 @@ it.each(["clip.wav", "clip.bin"])("bounds oversized sandbox reads of %s", async 
   ]);
 });
 
+it("recognizes only wrapped sandbox size errors on bounded reads", async () => {
+  await writeFile(join(root, "clip.wav"), wav());
+  const bridge = createContainerWorkspaceSandboxFsBridge(root);
+  const denied = new Error("Sandbox boundary checks failed", { cause: new Error("denied") });
+  vi.spyOn(bridge, "readFile")
+    .mockRejectedValueOnce(
+      new Error("Sandbox boundary checks failed", {
+        cause: new FsSafeError("too-large", "too large"),
+      }),
+    )
+    .mockRejectedValueOnce(denied);
+  const tool = createSandboxedReadTool({ root: "/workspace", bridge, modelHasAudio: true });
+  const readClip = () => tool.execute("audio", { path: "/workspace/clip.wav" });
+  expect((await readClip()).content[0]).toMatchObject({
+    text: expect.stringContaining("Read a shorter clip"),
+  });
+  await expect(readClip()).rejects.toBe(denied);
+});
+
 it("pages large mounted text by content without accepting oversized audio", async () => {
   const { createSandboxFsBridge } = await import("./sandbox/fs-bridge.js");
   const { createSandboxTestContext } = await import("./sandbox/test-fixtures.js");

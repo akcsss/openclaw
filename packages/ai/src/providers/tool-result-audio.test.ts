@@ -266,6 +266,39 @@ it("trims shifted Google history but not audio changed in place by a hook", () =
   ]);
 });
 
+it.each([false, true])(
+  "keeps shifted current Google audio when it matches removed history (clone=%s)",
+  (clone) => {
+    const audio = (value: string) => ({
+      inlineData: { mimeType: wav.mimeType, data: value.repeat(256) },
+    });
+    const history = audio("A");
+    const current = audio("A");
+    const tools = [audio("B"), audio("B")];
+    const historicalAudio = new WeakSet<object>([history]);
+    const toolAudio = new WeakSet<object>(tools);
+    const request = {
+      contents: [history, current, ...tools].map((part) => ({ role: "user", parts: [part] })),
+    };
+    const restore = captureGoogleAudioSlots(request, historicalAudio, toolAudio);
+    const next = clone ? structuredClone(request) : request;
+    next.contents.shift();
+    restore(next);
+    fitGoogleAudioHistory(
+      next,
+      GOOGLE_REQUEST_BYTES_EXCLUSIVE,
+      historicalAudio,
+      undefined,
+      toolAudio,
+    );
+    expect(next.contents.flatMap((turn) => turn.parts)).toEqual([
+      audio("A"),
+      { text: expect.stringContaining("tool audio omitted") },
+      audio("B"),
+    ]);
+  },
+);
+
 it("fits the direct Gemini SDK request after a cloning hook while preserving current human audio", async () => {
   const model = makeProviderModel("google-generative-ai", "google", "gemini-3");
   const input = context(model);

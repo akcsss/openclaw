@@ -1,13 +1,16 @@
+import { toolAudioNotice } from "@openclaw/llm-core/types";
 import { truncateUtf16Safe } from "@openclaw/normalization-core/utf16-slice";
-import { AUDIO_OMISSION, invalidAudioReason } from "../provider-transcript-transform.js";
+import { invalidAudioReason } from "../provider-transcript-transform.js";
 import type { ModelInputContent, ProviderMessage } from "../provider-types.js";
-import type { ToolResultMessage } from "../types.js";
+import type { AudioContent, ToolResultMessage } from "../types.js";
 import { sanitizeSurrogates } from "../utils/sanitize-unicode.js";
-import { toolAudioNotice } from "./tool-result-text.js";
 
 const MAX_ENCODED_TOOL_AUDIO_BYTES = 4 * Math.ceil((16 * 1024 * 1024) / 3);
 
-function excessToolAudio(messages: ProviderMessage[]) {
+export function selectToolAudio(
+  messages: ProviderMessage[],
+  onRetained?: (messageIndex: number, blockIndex: number, audio: AudioContent) => void,
+) {
   let remaining = MAX_ENCODED_TOOL_AUDIO_BYTES;
   const omitted = new Map<number, Set<number>>();
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -23,6 +26,7 @@ function excessToolAudio(messages: ProviderMessage[]) {
       const bytes = Buffer.byteLength(block.data);
       if (bytes <= remaining) {
         remaining -= bytes;
+        onRetained?.(i, j, block);
       } else {
         const indices = omitted.get(i) ?? new Set<number>();
         indices.add(j);
@@ -54,7 +58,7 @@ export function splitToolAudio(
       ? "(tool audio omitted: recording history limit reached)"
       : target && invalidAudioReason(block);
     if (!target || reason) {
-      content.push(toolAudioNotice(reason ?? AUDIO_OMISSION));
+      content.push(toolAudioNotice(reason));
       continue;
     }
     if (!labelled) {
@@ -78,7 +82,7 @@ export function projectToolAudio(
   supported: boolean,
   projectedTurns?: WeakSet<object>,
 ): ProviderMessage[] {
-  const omitted = supported ? excessToolAudio(messages) : undefined;
+  const omitted = supported ? selectToolAudio(messages) : undefined;
   let projected: ProviderMessage[] | undefined;
   let attachments: ModelInputContent[] = [];
   let index = 0;

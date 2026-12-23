@@ -1,6 +1,6 @@
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { beforeAll, expect, it, vi } from "vitest";
 import * as history from "./embedded-agent-runner.sanitize-session-history.test-harness.js";
+import type { AgentMessage } from "./runtime/index.js";
 import { castAgentMessage } from "./test-helpers/agent-message-fixtures.js";
 import { textToolResult } from "./test-helpers/sparse-transcript.test-support.js";
 import { extractToolCallsFromAssistant } from "./tool-call-id.js";

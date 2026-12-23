@@ -11,6 +11,10 @@ export function hasTextHeader(buffer: Buffer): boolean {
   }
 }
 
+export function hasNonTextHeader(prefix: Buffer): boolean {
+  return !hasTextHeader(prefix);
+}
+
 export async function classifyReadAttachment(buffer: Buffer) {
   const attachment = await classifyAttachmentBytes({ buffer });
   return attachment.class === "audio" && hasTextHeader(buffer) ? undefined : attachment;

@@ -1,20 +1,33 @@
 import { resolveCompactionThreshold } from "@openclaw/ai/internal/shared";
 import type {
   AgentOptions as CoreAgentOptions,
+  AfterToolCallContext as CoreAfterToolCallContext,
+  AfterToolCallResult as CoreAfterToolCallResult,
+  AfterToolOutcomeContext as CoreAfterToolOutcomeContext,
+  AgentMessage as CoreAgentMessage,
+  AgentEvent as CoreAgentEvent,
   AgentState as CoreAgentState,
   StandardAgentTool,
   CompactionSettings,
 } from "../../packages/agent-core/src/index.js";
+import type { StandardToolResultMessage } from "../llm/types.js";
 import { PluginCapabilityRemovedError } from "../plugins/removed-capability-error.js";
-import { Agent as RuntimeAgent } from "./agent-core.runtime.js";
+import { bindAgent } from "./agent-core.runtime.js";
+import { standardAgentBoundary } from "./agent-core.standard.js";
 
 export { openClawAgentCoreRuntime } from "./agent-core.runtime.js";
 export type { StreamFn } from "../llm/types.js";
-export type AgentState = CoreAgentState<StandardAgentTool>;
-export type AgentOptions = CoreAgentOptions<StandardAgentTool>;
-export class Agent extends RuntimeAgent<StandardAgentTool> {}
+export type AgentMessage = CoreAgentMessage<StandardToolResultMessage>;
+export type AgentEvent = CoreAgentEvent<StandardToolResultMessage>;
+export type AfterToolCallResult = CoreAfterToolCallResult<StandardToolResultMessage>;
+export type AfterToolCallContext = CoreAfterToolCallContext<StandardToolResultMessage>;
+export type AfterToolOutcomeContext = CoreAfterToolOutcomeContext<StandardToolResultMessage>;
+export type AgentState = CoreAgentState<StandardAgentTool, StandardToolResultMessage>;
+export type AgentOptions = CoreAgentOptions<StandardAgentTool, StandardToolResultMessage>;
+export const Agent = bindAgent<StandardAgentTool, StandardToolResultMessage>(standardAgentBoundary);
+export type Agent = InstanceType<typeof Agent>;
 
-export { runAgentLoop } from "../../packages/agent-core/src/index.js";
+export { runAgentLoop, convertToLlm, buildSessionContext } from "./agent-core.standard.js";
 export { streamProxy } from "../agents/runtime/proxy.js";
 export type { ProxyAssistantMessageEvent, ProxyStreamOptions } from "../agents/runtime/proxy.js";
 
@@ -51,10 +64,8 @@ export function shouldCompact(
 
 export {
   bashExecutionToText,
-  buildSessionContext,
   calculateContextTokens,
   collectEntriesForBranchSummaryFromBranches,
-  convertToLlm,
   estimateContextTokens,
   estimateTokens,
   findCutPoint,
@@ -73,11 +84,6 @@ export {
   IMAGE_BLOCK_TOKENS,
 } from "../../packages/agent-core/src/index.js";
 export type {
-  AfterToolCallResult,
-  AfterToolOutcomeContext,
-  AgentEvent,
-  AgentMessage,
-  AfterToolCallContext,
   AgentToolProgress,
   BashExecutionMessage,
   BranchPreparation,

@@ -120,6 +120,9 @@ function replaceImagesWithPlaceholder<T extends TextContent | ImageContent | Aud
   const result: (T | TextContent)[] = [];
 
   for (const block of content) {
+    if (!block) {
+      continue;
+    }
     if (block.type !== "image") {
       result.push(block);
       continue;

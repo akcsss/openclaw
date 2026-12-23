@@ -1,5 +1,6 @@
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { readNonBlankString as readNonEmptyString } from "@openclaw/normalization-core/string-coerce";
+import type { AgentMessage } from "../agents/runtime/index.js";
 import { buildSessionsYieldContextMessage } from "../agents/sessions-yield-context.js";
 import { makeZeroUsageSnapshot } from "../agents/usage.js";
 import {
@@ -63,7 +64,6 @@ import { warnPluginSdkDeprecation } from "../plugins/sdk-deprecation.js";
 import { normalizeAgentId, resolveAgentIdFromSessionKey } from "../routing/session-key.js";
 import type { PluginNotice } from "../shared/plugin-notice.js";
 import { PLUGIN_NOTICE_KIND } from "../shared/transcript-only-openclaw-assistant.js";
-import type { AgentMessage } from "./agent-core.js";
 import { projectSessionTranscriptAppendOptions } from "./session-transcript-append-options.js";
 import {
   withProjectedSessionTranscriptWriteLock,

@@ -1,7 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { standardStreamContext } from "@openclaw/llm-core/types";
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { SessionManager } from "openclaw/plugin-sdk/agent-sessions";
 import { afterEach, describe, expect, it } from "vitest";
 import { convertToLlm } from "../../packages/agent-core/src/harness/messages.js";
@@ -14,6 +13,7 @@ import { withEnvAsync } from "../test-utils/env.js";
 import { createOpenClawReadTool } from "./agent-tools.read.js";
 import { buildExecForegroundResult } from "./bash-tools.exec-support.js";
 import { createPromptCacheRequestObserver } from "./embedded-agent-runner/prompt-cache-request-observer.js";
+import type { AgentMessage } from "./runtime/index.js";
 import { guardSessionManager } from "./session-tool-result-guard-wrapper.js";
 import { installSessionToolResultGuard } from "./session-tool-result-guard.js";
 import { sessionManagerAppendPromptContext } from "./sessions/model-prompt-projection-append.js";

@@ -1,4 +1,3 @@
-import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { TSchema } from "typebox";
 import type {
   ModelDataCostRates,
@@ -642,62 +641,90 @@ export interface Context extends Omit<NativeContext, "messages"> {
 }
 
 function isAudioBlock(block: unknown): block is { type: "audio" } {
-  return isRecord(block) && block.type === "audio";
+  return typeof block === "object" && block !== null && "type" in block && block.type === "audio";
 }
 
 function hasNestedAudio(details: unknown): details is { result: { content: unknown[] } } {
   return (
-    isRecord(details) &&
-    isRecord(details.result) &&
+    typeof details === "object" &&
+    details !== null &&
+    "result" in details &&
+    typeof details.result === "object" &&
+    details.result !== null &&
+    "content" in details.result &&
     Array.isArray(details.result.content) &&
     details.result.content.some(isAudioBlock)
   );
 }
 
-function audioOmission(): TextContent {
-  return { type: "text", text: "(audio omitted: provider does not support audio input)" };
+export const AUDIO_OMISSION = "(audio omitted: provider does not support audio input)";
+const toolAudioNotices = new WeakSet<object>();
+
+export function toolAudioNotice(text = AUDIO_OMISSION): TextContent {
+  const block: TextContent = { type: "text", text };
+  toolAudioNotices.add(block);
+  return block;
 }
 
-function isStandardMessage(message: NativeMessage): message is StandardMessage {
+export function isToolAudioNotice(block: object): boolean {
+  return toolAudioNotices.has(block);
+}
+
+type ProjectableResult = Pick<ToolResultMessage, "content" | "details">;
+
+function isStandardResult<T extends ProjectableResult>(
+  result: T,
+): result is T & Pick<StandardToolResultMessage, "content"> {
   return (
-    message.role !== "toolResult" ||
-    ((!Array.isArray(message.content) || !message.content.some(isAudioBlock)) &&
-      !hasNestedAudio(message.details))
+    (!Array.isArray(result.content) || !result.content.some(isAudioBlock)) &&
+    !hasNestedAudio(result.details)
   );
 }
-function isStandardContext(context: NativeContext): context is Context {
-  return context.messages.every(isStandardMessage);
+
+export function standardToolResult<T extends ProjectableResult>(
+  result: T,
+): Omit<T, "content"> & Pick<StandardToolResultMessage, "content"> {
+  if (isStandardResult(result)) {
+    return result;
+  }
+  const { content, details } = result;
+  return {
+    ...result,
+    content: Array.isArray(content)
+      ? content.map((block) => (isAudioBlock(block) ? toolAudioNotice() : block))
+      : content,
+    ...(hasNestedAudio(details) && {
+      details: {
+        ...details,
+        result: {
+          ...details.result,
+          content: details.result.content.map((block) =>
+            isAudioBlock(block) ? toolAudioNotice() : block,
+          ),
+        },
+      },
+    }),
+  };
 }
+
+export function isStandardMessage(message: NativeMessage): message is StandardMessage {
+  return message.role !== "toolResult" || isStandardResult(message);
+}
+
 export function standardStreamContext(context: NativeContext): Context {
   if (isStandardContext(context)) {
     return context;
   }
   return {
     ...context,
-    messages: context.messages.map((message) => {
-      if (isStandardMessage(message)) {
-        return message;
-      }
-      const { content, details } = message;
-      return {
-        ...message,
-        content: Array.isArray(content)
-          ? content.map((block) => (isAudioBlock(block) ? audioOmission() : block))
-          : content,
-        ...(hasNestedAudio(details) && {
-          details: {
-            ...details,
-            result: {
-              ...details.result,
-              content: details.result.content.map((block) =>
-                isAudioBlock(block) ? audioOmission() : block,
-              ),
-            },
-          },
-        }),
-      };
-    }),
+    messages: context.messages.map((message) =>
+      message.role === "toolResult" ? standardToolResult(message) : message,
+    ),
   };
+}
+
+function isStandardContext(context: NativeContext): context is Context {
+  return context.messages.every(isStandardMessage);
 }
 export type StreamFn = (
   model: Model,

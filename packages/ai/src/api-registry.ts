@@ -7,7 +7,7 @@ import type {
   StreamOptions,
 } from "@openclaw/llm-core";
 import { standardStreamContext } from "@openclaw/llm-core/types";
-import { PROVIDER_CONTEXT_HANDOFF } from "./provider-types.js";
+import { PROVIDER_CONTEXT_HANDOFF, type ProviderStreamOptions } from "./provider-types.js";
 
 type RegisteredStream<TOptions extends StreamOptions> = (
   model: Model,
@@ -36,16 +36,16 @@ export interface RegisteredApiProvider {
 function wrapStream<TApi extends Api, TOptions extends StreamOptions>(
   api: TApi,
   stream: StreamFunction<TApi, TOptions>,
-): RegisteredStream<StreamOptions> {
+): RegisteredStream<ProviderStreamOptions> {
   return (model, context, options) => {
     if (model.api !== api) {
       throw new Error(`Mismatched api: ${model.api} expected ${api}`);
     }
     const standard = standardStreamContext(context);
     const prepared =
-      standard === context
+      standard === context || options?.[PROVIDER_CONTEXT_HANDOFF]
         ? options
-        : { [PROVIDER_CONTEXT_HANDOFF]: async () => context, ...options };
+        : { ...options, [PROVIDER_CONTEXT_HANDOFF]: async () => context };
     return stream(model as Model<TApi>, standard, prepared as TOptions);
   };
 }

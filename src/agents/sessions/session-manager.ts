@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { standardSessionMessages } from "../../../packages/agent-core/src/harness/messages.js";
 import { buildSessionContext as buildCoreSessionContext } from "../../../packages/agent-core/src/harness/session/session.js";
 import type { AgentMessage } from "../../../packages/agent-core/src/types.js";
 import type { SessionTranscriptRuntimeTarget } from "../../config/sessions/session-accessor.js";
@@ -39,7 +40,7 @@ import {
   sqliteSessionIdWriteScope,
 } from "../../infra/sqlite-database-admission.js";
 import { registerTurnObject } from "../../infra/turn-object-census.js";
-import type { Message } from "../../llm/types.js";
+import type { Message, StandardToolResultMessage } from "../../llm/types.js";
 import type { UserTurnTranscriptAdmissionReceipt } from "../../sessions/user-turn-transcript.types.js";
 import { SessionForkContextLimitError } from "../session-fork-result.js";
 import { COMPACTION_ATTEMPT_CUSTOM_TYPE } from "../usage.js";
@@ -757,21 +758,30 @@ export class SessionManager extends SessionManagerBranching {
   /** @deprecated Await readSessionContextAsync. Supported through 2026-12-31. Removal in the first January 2027 stable release. */
   static readSessionContext<T>(
     target: SessionTranscriptRuntimeTarget,
-    read: (messages: Iterable<AgentMessage>, header: unknown) => T,
+    read: (messages: Iterable<AgentMessage<StandardToolResultMessage>>, header: unknown) => T,
     options: { admission?: UserTurnTranscriptAdmissionReceipt } = {},
   ): T {
     prepareSessionManagerSync("readSessionContext", target);
     return withSessionContextAdmission(target, options.admission, () =>
-      readSessionTranscriptContextMessages(target, read),
+      readSessionTranscriptContextMessages(target, (messages, header) =>
+        read(standardSessionMessages(messages), header),
+      ),
     );
   }
 
   static async readSessionContextAsync<T>(
     target: SessionTranscriptRuntimeTarget,
-    read: (messages: Iterable<AgentMessage>, header: unknown) => T | Promise<T>,
+    read: (
+      messages: Iterable<AgentMessage<StandardToolResultMessage>>,
+      header: unknown,
+    ) => T | Promise<T>,
     options: { admission?: UserTurnTranscriptAdmissionReceipt; signal?: AbortSignal } = {},
   ): Promise<T> {
-    return readSessionManagerContextAsync(target, read, options);
+    return readSessionManagerContextAsync(
+      target,
+      (messages, header) => read(standardSessionMessages(messages), header),
+      options,
+    );
   }
 
   /**

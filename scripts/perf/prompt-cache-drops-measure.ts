@@ -19,7 +19,7 @@ import { normalizeMessagesForLlmBoundary } from "../../src/agents/embedded-agent
 import { prepareEmbeddedAttemptSystemPrompt } from "../../src/agents/embedded-agent-runner/run/attempt-system-prompt-prepare.js";
 import { buildRuntimeContextCustomMessage } from "../../src/agents/embedded-agent-runner/run/runtime-context-prompt.js";
 import { clearEmbeddedSessionPromptStates } from "../../src/agents/embedded-agent-runner/session-prompt-state.js";
-import { convertToLlm } from "../../src/agents/sessions/messages.js";
+import { convertToStandardMessages } from "../../src/agents/sessions/messages.js";
 import { SessionManager } from "../../src/agents/sessions/session-manager.js";
 import { runSessionsSendA2AFlow } from "../../src/agents/tools/sessions-send-tool.a2a.js";
 import { setRuntimeConfigSnapshot } from "../../src/config/runtime-snapshot.js";
@@ -247,7 +247,7 @@ try {
           const context = {
             systemPrompt: prepared.systemPromptText,
             tools,
-            messages: convertToLlm(
+            messages: convertToStandardMessages(
               normalizeMessagesForLlmBoundary(manager.buildSessionContext().messages, {
                 includeTimestamp: false,
               }),

@@ -1,4 +1,3 @@
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   initializeGlobalHookRunner,
@@ -18,6 +17,7 @@ import {
 import { createProcessSessionFixture } from "../../bash-process-registry.test-helpers.js";
 import { resetProcessRegistryForTests } from "../../bash-process-registry.test-support.js";
 import { createProcessTool } from "../../bash-tools.process.js";
+import type { AgentMessage } from "../../runtime/index.js";
 import { resolveLiveToolResultMaxChars } from "../../tool-result-limits.js";
 import { runWithInFlightExecWork, trackInFlightExecWork } from "../../tool-search-scheduling.js";
 import { estimateToolResultTextChars } from "../tool-result-text-budget.js";

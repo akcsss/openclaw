@@ -3,6 +3,7 @@ export * from "../providers/simple-options.js";
 export { iterateSseFrames } from "../transports/transport-stream-shared.js";
 export { promptCachePrewarmRefusal } from "../transports/anthropic-prewarm.js";
 export { serializeModelRequestBody } from "../transports/model-request-body.js";
+export { selectToolAudio } from "../providers/tool-result-audio.js";
 export * from "../providers/tool-result-text.js";
 export { hasMediaPayload, isImageWithMediaPayload } from "../media-payload.js";
 export * from "../providers/transform-messages.js";

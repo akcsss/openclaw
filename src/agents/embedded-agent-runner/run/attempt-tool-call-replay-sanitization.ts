@@ -28,6 +28,7 @@ import { createCompletedToolCallPredicate } from "../../tool-call-shared.js";
 import type { TranscriptPolicy } from "../../transcript-policy.types.js";
 import { isRunnerToolCallBlock, type RunnerToolCallBlock } from "./attempt-tool-call-block-type.js";
 import { resolveToolCallName } from "./attempt-tool-call-name-resolution.js";
+import { wrapStreamFnWithMessageTransform } from "./message-transform-stream-wrapper.js";
 
 const REPLAY_TOOL_CALL_NAME_MAX_CHARS = 64;
 
@@ -322,8 +323,7 @@ export function wrapStreamFnSanitizeMalformedToolCalls(
   >,
   provider?: string | null,
 ): StreamFn {
-  return (model, context, options) => {
-    const messages = context.messages;
+  return wrapStreamFnWithMessageTransform(baseFn, (messages, model) => {
     const modelApi = model.api;
     const allowProviderOwnedThinkingReplay = shouldAllowProviderOwnedThinkingReplay({
       modelApi,
@@ -379,12 +379,6 @@ export function wrapStreamFnSanitizeMalformedToolCalls(
         preserveContextBoundaries: modelApi !== "bedrock-converse-stream",
       });
     }
-    if (responsesApi) {
-      nextMessages = normalizeOpenAIResponsesToolCallIds(nextMessages);
-    }
-    if (nextMessages === messages) {
-      return baseFn(model, context, options);
-    }
-    return baseFn(model, { ...context, messages: nextMessages as typeof messages }, options);
-  };
+    return responsesApi ? normalizeOpenAIResponsesToolCallIds(nextMessages) : nextMessages;
+  });
 }

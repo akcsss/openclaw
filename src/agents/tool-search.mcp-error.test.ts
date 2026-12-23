@@ -3,11 +3,12 @@ import { expectDefined } from "@openclaw/normalization-core";
 import type { Message } from "openclaw/plugin-sdk/llm";
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
-import { runAgentLoop, type AgentEvent } from "../plugin-sdk/agent-core.js";
+import { runAgentLoop } from "../../packages/agent-core/src/agent-loop.js";
 import { catalogTool, staticRuntime } from "./agent-bundle-mcp-fixture.test-support.js";
 import { materializeBundleMcpToolsForRun } from "./agent-bundle-mcp-materialize.js";
 import type { SessionMcpRuntime } from "./agent-bundle-mcp-types.js";
 import { wrapToolWithBeforeToolCallHook } from "./agent-tools.before-tool-call.wrapper.js";
+import type { AgentEvent } from "./runtime/index.js";
 import { isToolResultError } from "./tool-result-error.js";
 import {
   singleToolCallStreamFn,

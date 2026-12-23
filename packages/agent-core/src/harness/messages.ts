@@ -4,6 +4,8 @@ import {
   RUNTIME_CONTEXT_CUSTOM_TYPE,
   type ImageContent,
   type NativeMessage as Message,
+  type StandardToolResultMessage,
+  standardToolResult,
   type TextContent,
 } from "@openclaw/llm-core/types";
 import { parseDateStringTimestampMs as parseSessionTimestampMs } from "@openclaw/normalization-core/number-coercion";
@@ -127,6 +129,14 @@ export function isRuntimeContextCarrier(message: unknown): message is CustomMess
         (details?.source === undefined && details?.runtimeContextCarrier === true))) ||
       getOpenClawSystemUpdateKind(message) === "runtime-context")
   );
+}
+
+export function* standardSessionMessages(
+  messages: Iterable<AgentMessage>,
+): IterableIterator<AgentMessage<StandardToolResultMessage>> {
+  for (const message of messages) {
+    yield message.role === "toolResult" ? standardToolResult(message) : message;
+  }
 }
 
 export function convertToLlm(messages: AgentMessage[]): Message[] {

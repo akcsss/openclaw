@@ -1,5 +1,4 @@
 import path from "node:path";
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import {
   readSessionTranscriptVisibleMessageDelta,
   type SessionTranscriptTargetParams,
@@ -14,6 +13,7 @@ import { createUserTurnTranscriptRecorder } from "../../sessions/user-turn-trans
 import { useSessionStoreTempDirs } from "../../test-utils/session-state-cleanup.js";
 import { installContextEngineLoopHook } from "../embedded-agent-runner/tool-result-context-guard.js";
 import { makeGuardableAgent } from "../embedded-agent-runner/tool-result-context-guard.test-support.js";
+import type { AgentMessage } from "../runtime/index.js";
 import { bootstrapHarnessContextEngine } from "./context-engine-lifecycle.js";
 import { createContextEngine as createEngine } from "./context-engine-lifecycle.test-support.js";
 import {

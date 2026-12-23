@@ -29,40 +29,46 @@ export interface BeforeToolCallResult {
   reason?: string;
 }
 
-export interface DeferredToolCallContext {
+export interface DeferredToolCallContext<R extends ToolResultMessage = ToolResultMessage> {
   assistantMessage: AssistantMessage;
   toolCall: AgentToolCall;
-  context: AgentContext;
+  context: AgentContext<R>;
 }
 
-export interface AfterToolCallResult {
-  content?: ToolResultMessage["content"];
+export interface AfterToolCallResult<R extends ToolResultMessage = ToolResultMessage> {
+  content?: R["content"];
   details?: unknown;
   isError?: boolean;
   terminate?: boolean;
 }
 
-export interface BeforeToolCallContext extends DeferredToolCallContext {
+export interface BeforeToolCallContext<
+  R extends ToolResultMessage = ToolResultMessage,
+> extends DeferredToolCallContext<R> {
   args: unknown;
 }
 
-export interface AfterToolCallContext extends BeforeToolCallContext {
-  result: AgentToolResult<unknown>;
+export interface AfterToolCallContext<
+  R extends ToolResultMessage = ToolResultMessage,
+> extends BeforeToolCallContext<R> {
+  result: AgentToolResult<unknown, R>;
   isError: boolean;
 }
 
 export type ToolPreExecutionErrorKind = "argument-validation" | "unknown-tool";
 
-export interface AfterToolOutcomeContext extends AfterToolCallContext {
+export interface AfterToolOutcomeContext<
+  R extends ToolResultMessage = ToolResultMessage,
+> extends AfterToolCallContext<R> {
   executionStarted: boolean;
   errorKind?: ToolPreExecutionErrorKind;
 }
 
-export interface ShouldStopAfterTurnContext {
+export interface ShouldStopAfterTurnContext<R extends ToolResultMessage = ToolResultMessage> {
   message: AssistantMessage;
-  toolResults: ToolResultMessage[];
-  context: AgentContext;
-  newMessages: AgentMessage[];
+  toolResults: R[];
+  context: AgentContext<R>;
+  newMessages: AgentMessage<R>[];
 }
 
 export type AgentLoopContinuationUpdate = Pick<AgentContext, "systemPrompt" | "tools">;
@@ -77,37 +83,46 @@ export interface AgentLoopTurnUpdate {
   thinkingLevel?: ThinkingLevel;
 }
 
-export interface PrepareNextTurnContext extends ShouldStopAfterTurnContext {}
+export interface PrepareNextTurnContext<
+  R extends ToolResultMessage = ToolResultMessage,
+> extends ShouldStopAfterTurnContext<R> {}
 
-export interface AgentLoopConfig extends SimpleStreamOptions {
+export interface AgentLoopConfig<
+  R extends ToolResultMessage = ToolResultMessage,
+> extends SimpleStreamOptions {
   repetitionGuard?: "standard" | "aggressive";
   /** @internal Call-scoped cancellation owned by the active Agent. */
   toolInterruptions?: ToolInterruptions;
   model: Model;
   thinkingLevel?: ThinkingLevel;
 
-  convertToLlm: (messages: AgentMessage[]) => Message[] | Promise<Message[]>;
+  convertToLlm: (
+    messages: AgentMessage<R>[],
+  ) => AgentLlmMessage<R>[] | Promise<AgentLlmMessage<R>[]>;
 
-  transformContext?: (messages: AgentMessage[], signal?: AbortSignal) => Promise<AgentMessage[]>;
+  transformContext?: (
+    messages: AgentMessage<R>[],
+    signal?: AbortSignal,
+  ) => Promise<AgentMessage<R>[]>;
 
   getApiKey?: (provider: string) => Promise<string | undefined> | string | undefined;
 
-  shouldStopAfterTurn?: (context: ShouldStopAfterTurnContext) => boolean | Promise<boolean>;
+  shouldStopAfterTurn?: (context: ShouldStopAfterTurnContext<R>) => boolean | Promise<boolean>;
 
   prepareNextTurn?: (
-    context: PrepareNextTurnContext,
+    context: PrepareNextTurnContext<R>,
   ) => AgentLoopTurnUpdate | undefined | Promise<AgentLoopTurnUpdate | undefined>;
 
-  getSteeringMessages?: () => Promise<AgentMessage[]>;
+  getSteeringMessages?: () => Promise<AgentMessage<R>[]>;
 
-  getFollowUpMessages?: () => Promise<AgentMessage[]>;
+  getFollowUpMessages?: () => Promise<AgentMessage<R>[]>;
 
-  consumeQueuedMessageCancellation?: (message: AgentMessage) => boolean;
+  consumeQueuedMessageCancellation?: (message: AgentMessage<R>) => boolean;
 
   toolExecution?: ToolExecutionMode;
 
   beforeToolCall?: (
-    context: BeforeToolCallContext,
+    context: BeforeToolCallContext<R>,
     signal?: AbortSignal,
   ) => Promise<BeforeToolCallResult | undefined>;
 
@@ -118,7 +133,7 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
    */
   completesToolTurn?: (context: {
     message: AssistantMessage;
-    toolResults: ToolResultMessage[];
+    toolResults: R[];
     terminalToolCallIds: ReadonlySet<string>;
     inputScope: object;
   }) => boolean;
@@ -132,19 +147,19 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
   onToolRepeat?: (verdict: ToolRepeatVerdict) => void;
 
   resolveDeferredTool?: (
-    context: DeferredToolCallContext,
+    context: DeferredToolCallContext<R>,
     signal?: AbortSignal,
-  ) => Promise<AgentTool | undefined> | AgentTool | undefined;
+  ) => Promise<LoopTool<R> | undefined> | LoopTool<R> | undefined;
 
   afterToolCall?: (
-    context: AfterToolCallContext,
+    context: AfterToolCallContext<R>,
     signal?: AbortSignal,
-  ) => Promise<AfterToolCallResult | undefined>;
+  ) => Promise<AfterToolCallResult<R> | undefined>;
 
   afterToolOutcome?: (
-    context: AfterToolOutcomeContext,
+    context: AfterToolOutcomeContext<R>,
     signal?: AbortSignal,
-  ) => Promise<AfterToolCallResult | undefined>;
+  ) => Promise<AfterToolCallResult<R> | undefined>;
 }
 
 export type ThinkingLevel = ModelThinkingLevel;
@@ -195,18 +210,25 @@ export interface CustomAgentMessages {
   compactionSummary: CompactionSummaryMessage;
 }
 
-export type AgentMessage = Message | CustomAgentMessages[keyof CustomAgentMessages];
+export type AgentLlmMessage<R extends ToolResultMessage> = Exclude<Message, ToolResultMessage> | R;
 
-export interface AgentState<TTool extends AgentTool = AgentTool> {
+export type AgentMessage<TResult extends ToolResultMessage = ToolResultMessage> =
+  | AgentLlmMessage<TResult>
+  | CustomAgentMessages[keyof CustomAgentMessages];
+
+export interface AgentState<
+  TTool extends AgentTool = AgentTool,
+  R extends ToolResultMessage = ToolResultMessage,
+> {
   systemPrompt: string;
   model: Model;
   thinkingLevel: ThinkingLevel;
   set tools(tools: TTool[]);
   get tools(): TTool[];
-  set messages(messages: AgentMessage[]);
-  get messages(): AgentMessage[];
+  set messages(messages: AgentMessage<R>[]);
+  get messages(): AgentMessage<R>[];
   readonly isStreaming: boolean;
-  readonly streamingMessage?: AgentMessage;
+  readonly streamingMessage?: AgentMessage<R>;
   readonly pendingToolCalls: ReadonlySet<string>;
   readonly errorMessage?: string;
 }
@@ -218,8 +240,8 @@ export interface AgentToolProgress {
   id?: string;
 }
 
-export interface AgentToolResult<T> {
-  content: ToolResultMessage["content"];
+export interface AgentToolResult<T, R extends ToolResultMessage = ToolResultMessage> {
+  content: R["content"];
   details: T;
   progress?: AgentToolProgress;
   terminate?: boolean;
@@ -255,6 +277,11 @@ interface AgentToolContract<TParameters extends TSchema, TResult> extends Tool<T
   repeatable?: ToolRepeatable;
 }
 
+type LoopTool<R extends ToolResultMessage> = AgentToolContract<
+  TSchema,
+  AgentToolResult<unknown, R>
+>;
+
 export type AgentTool<
   TParameters extends TSchema = TSchema,
   TDetails = unknown,
@@ -276,25 +303,25 @@ export type ToolRepeatable =
       };
     };
 
-export interface AgentContext {
+export interface AgentContext<R extends ToolResultMessage = ToolResultMessage> {
   systemPrompt: string;
   preparedSystemPrompt?: PreparedSystemPrompt;
-  messages: AgentMessage[];
+  messages: AgentMessage<R>[];
   tools?: AgentTool[];
 }
 
-export type AgentEvent =
+export type AgentEvent<TResult extends ToolResultMessage = ToolResultMessage> =
   | { type: "agent_start" }
-  | { type: "agent_end"; messages: AgentMessage[] }
+  | { type: "agent_end"; messages: AgentMessage<TResult>[] }
   | { type: "turn_start" }
-  | { type: "turn_end"; message: AssistantMessage; toolResults: ToolResultMessage[] }
-  | { type: "message_start"; message: AgentMessage }
+  | { type: "turn_end"; message: AssistantMessage; toolResults: TResult[] }
+  | { type: "message_start"; message: AgentMessage<TResult> }
   | {
       type: "message_update";
       message: AssistantMessage;
       assistantMessageEvent: AssistantMessageEvent;
     }
-  | { type: "message_end"; message: AgentMessage }
+  | { type: "message_end"; message: AgentMessage<TResult> }
   | {
       type: "tool_execution_start";
       toolCallId: string;

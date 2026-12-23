@@ -12,10 +12,6 @@ export {
   IMAGE_BLOCK_TOKENS,
 } from "../../plugin-sdk/agent-core.js";
 export type {
-  AfterToolCallContext,
-  AfterToolCallResult,
-  AgentEvent,
-  AgentMessage,
   AgentToolResult as StandardAgentToolResult,
   CompactionPreparation,
   CompactionResult,
@@ -23,6 +19,10 @@ export type {
   ThinkingLevel,
 } from "../../plugin-sdk/agent-core.js";
 export type {
+  AfterToolCallContext,
+  AfterToolCallResult,
+  AgentEvent,
+  AgentMessage,
   AgentState,
   StreamFn,
   AgentTool,

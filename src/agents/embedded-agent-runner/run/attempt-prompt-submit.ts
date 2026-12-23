@@ -1,3 +1,4 @@
+import { selectToolAudio } from "@openclaw/ai/internal/shared";
 import { PROVIDER_CONTEXT_HANDOFF, type ProviderStreamOptions } from "@openclaw/ai/provider-types";
 import { withProviderAcceptanceObserver } from "@openclaw/ai/transports";
 import type { StreamFn } from "openclaw/plugin-sdk/agent-core";
@@ -228,22 +229,13 @@ export async function submitEmbeddedAttemptPrompt(input: {
           ) {
             const native = await handoffForPressure();
             assertRequestCurrent();
-            for (const [index, message] of native.messages.entries()) {
+            selectToolAudio(native.messages, (index, slot, audio) => {
               const projected = context.messages[index];
-              if (
-                message.role !== "toolResult" ||
-                projected?.role !== "toolResult" ||
-                message === projected
-              ) {
-                continue;
+              const block = projected?.role === "toolResult" ? projected.content[slot] : undefined;
+              if (block?.type === "text") {
+                prepareProjectedAudioPressure(block, audio);
               }
-              for (const [slot, part] of message.content.entries()) {
-                const block = projected.content[slot];
-                if (part.type === "audio" && block?.type === "text") {
-                  prepareProjectedAudioPressure(block, part);
-                }
-              }
-            }
+            });
           }
           const fixedTokenPressure = foregroundRequest
             ? input.prepareRequestTokenPressure?.(context, model)

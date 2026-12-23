@@ -46,6 +46,32 @@ const sandboxPinnedReadPython = [
 
 export const SANDBOX_PINNED_READ_PYTHON_SHELL_LITERAL = `'${sandboxPinnedReadPython.replaceAll("'", `'\\''`)}'`;
 
+const sandboxPinnedContentReadPython = [
+  "import codecs, subprocess, sys, unicodedata",
+  "limit = int(sys.argv.pop())",
+  `reader = ${JSON.stringify(sandboxPinnedReadPython)}`,
+  "with subprocess.Popen([sys.executable, '-c', reader, *sys.argv[1:]], stdout=subprocess.PIPE) as guest:",
+  "    prefix = guest.stdout.read(min(4096, limit))",
+  "    try:",
+  "        text = codecs.getincrementaldecoder('utf-8')(errors='strict').decode(prefix, final=False)",
+  "        bounded = any(c not in '\\t\\r\\n' and unicodedata.category(c) == 'Cc' for c in text)",
+  "    except UnicodeDecodeError:",
+  "        bounded = True",
+  "    total = len(prefix)",
+  "    sys.stdout.buffer.write(prefix)",
+  "    while True:",
+  "        chunk = guest.stdout.read(min(65536, limit - total + 1) if bounded else 65536)",
+  "        if not chunk:",
+  "            break",
+  "        total += len(chunk)",
+  "        if bounded and total > limit:",
+  `            sys.exit(${SANDBOX_PINNED_READ_TOO_LARGE_EXIT_CODE})`,
+  "        sys.stdout.buffer.write(chunk)",
+  "    sys.exit(guest.wait())",
+].join("\n");
+
+export const SANDBOX_PINNED_CONTENT_READ_PYTHON_SHELL_LITERAL = `'${sandboxPinnedContentReadPython.replaceAll("'", `'\\''`)}'`;
+
 export type PinnedSandboxOperation =
   | {
       kind: "read";

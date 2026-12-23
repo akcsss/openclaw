@@ -1,4 +1,3 @@
-import type { Agent, AfterToolCallContext } from "openclaw/plugin-sdk/agent-core";
 import { describe, expect, it, vi } from "vitest";
 import {
   commitInternalToolTurnInput,
@@ -10,6 +9,7 @@ import {
   runWithAgentToolExecutionContext,
 } from "../../../../packages/agent-core/src/tool-execution-context.js";
 import { createReplyOperation } from "../../../sessions/session-controller.js";
+import type { Agent, AfterToolCallContext } from "../../runtime/index.js";
 import { createZeroUsageFixture } from "../../test-helpers/usage-fixtures.js";
 import { ToolSourceReplyCell } from "../../tool-source-reply-completion.js";
 import * as gatewayTool from "../../tools/in-process-gateway.js";

@@ -1,11 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { readNonBlankString as readNonEmptyString } from "@openclaw/normalization-core/string-coerce";
+import type { AgentMessage } from "../agents/runtime/index.js";
 import { sanitizeTranscriptMessage } from "../agents/transcript-sanitize.js";
 import { projectAssistantTranscriptText } from "../config/sessions/transcript-assistant-delivery-read.js";
 import type { SessionTranscriptAssistantMessage } from "../config/sessions/transcript.js";
 import { readSessionTranscriptRunId } from "../sessions/transcript-events.js";
-import type { AgentMessage } from "./agent-core.js";
 
 export function findLatestEquivalentAssistantMessageId(
   events: readonly unknown[],

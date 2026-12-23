@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { configureAiTransportHost, getAiTransportHost } from "../host.js";
 import type { OpenAICompletionsOptions } from "../provider-options.js";
-import { PROVIDER_CONTEXT_HANDOFF, PROVIDER_MODEL_INPUT } from "../provider-types.js";
+import {
+  PROVIDER_CONTEXT_HANDOFF,
+  PROVIDER_MODEL_INPUT,
+  type AudioContent,
+} from "../provider-types.js";
 import type { Context, Model, SimpleStreamOptions } from "../types.js";
 import type { FirstStreamEventInternalOptions } from "../utils/stream-first-event-timeout.js";
 import {
@@ -167,6 +171,9 @@ describe("openai completions transport", () => {
   ])(
     "routes reasoning tools by valid tool audio ($mimeType, retained: $retained)",
     async ({ mimeType, data, retained }) => {
+      const content: AudioContent[] = [];
+      Reflect.set(content, 0, null);
+      content.push({ type: "audio", mimeType, data });
       const model = makeCompletionsModel({ provider: "openai", reasoning: true });
       const tools = [{ name: "lookup", description: "Look up", parameters: {} }];
       const options = {
@@ -187,7 +194,7 @@ describe("openai completions transport", () => {
               toolName: "lookup",
               isError: false,
               timestamp: 1,
-              content: [{ type: "audio", mimeType, data }],
+              content,
             },
           ],
         }),

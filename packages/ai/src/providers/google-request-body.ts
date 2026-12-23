@@ -18,64 +18,75 @@ export function replaceGooglePartWithText(part: Record<string, unknown>, text: s
   part.text = text;
 }
 
+type GoogleAudioSlot = { data: string; mimeType: string; owner?: WeakSet<object> };
+
+function googleAudioParts(
+  request: GoogleGenerateContentRequest,
+  historicalAudio?: WeakSet<object>,
+  toolAudio?: WeakSet<object>,
+) {
+  const parts = new Map<object, GoogleAudioSlot>();
+  const groups = new Map<string, GoogleAudioSlot & { count: number }>();
+  const turns = Array.isArray(request.contents) ? request.contents : [];
+  for (const turn of turns) {
+    if (!isRecord(turn) || turn.role !== "user" || !Array.isArray(turn.parts)) {
+      continue;
+    }
+    for (const part of turn.parts) {
+      if (!isRecord(part) || !isRecord(part.inlineData)) {
+        continue;
+      }
+      const { data, mimeType } = part.inlineData;
+      if (
+        typeof data !== "string" ||
+        typeof mimeType !== "string" ||
+        !mimeType.startsWith("audio/")
+      ) {
+        continue;
+      }
+      const owner = toolAudio?.delete(part)
+        ? toolAudio
+        : historicalAudio?.delete(part)
+          ? historicalAudio
+          : undefined;
+      const slot = { data, mimeType, owner };
+      parts.set(part, slot);
+      const group = groups.get(data);
+      if (!group) {
+        groups.set(data, { ...slot, count: 1 });
+      } else {
+        group.count++;
+        if (group.owner !== owner || group.mimeType !== mimeType) {
+          group.owner = undefined;
+        }
+      }
+    }
+  }
+  return { parts, groups };
+}
+
 export function captureGoogleAudioSlots(
   request: GoogleGenerateContentRequest,
   historicalAudio: WeakSet<object>,
   toolAudio: WeakSet<object>,
 ) {
-  const slots: {
-    original: object;
-    turnIndex: number;
-    partIndex: number;
-    data: string;
-    mimeType: string;
-    owner: WeakSet<object>;
-  }[] = [];
-  const turns = Array.isArray(request.contents) ? request.contents : [];
-  for (const [turnIndex, turn] of turns.entries()) {
-    if (!isRecord(turn) || turn.role !== "user" || !Array.isArray(turn.parts)) {
-      continue;
-    }
-    for (const [partIndex, part] of turn.parts.entries()) {
-      if (!isRecord(part) || !isRecord(part.inlineData)) {
-        continue;
-      }
-      const { data, mimeType } = part.inlineData;
-      if (typeof data !== "string" || typeof mimeType !== "string") {
-        continue;
-      }
-      const owner = toolAudio.has(part) ? toolAudio : historicalAudio;
-      if (owner.delete(part)) {
-        slots.push({ original: part, turnIndex, partIndex, data, mimeType, owner });
-      }
-    }
-  }
+  const before = googleAudioParts(request, historicalAudio, toolAudio);
   return (replacement: GoogleGenerateContentRequest) => {
-    if (!slots.length || !Array.isArray(replacement.contents)) {
+    if (!before.parts.size) {
       return;
     }
-    const retained = new Set<unknown>();
-    for (const turn of replacement.contents) {
-      if (isRecord(turn) && turn.role === "user" && Array.isArray(turn.parts)) {
-        for (const part of turn.parts) {
-          retained.add(part);
+    const after = googleAudioParts(replacement);
+    for (const [part, { data, mimeType }] of after.parts) {
+      const original = before.parts.get(part);
+      if (original) {
+        if (original.data === data && original.mimeType === mimeType) {
+          original.owner?.add(part);
         }
+        continue;
       }
-    }
-    for (const { original, turnIndex, partIndex, data, mimeType, owner } of slots) {
-      const turn: unknown = replacement.contents[turnIndex];
-      const part = retained.has(original)
-        ? original
-        : isRecord(turn) && turn.role === "user" && Array.isArray(turn.parts)
-          ? turn.parts[partIndex]
-          : undefined;
-      if (
-        isRecord(part) &&
-        isRecord(part.inlineData) &&
-        part.inlineData.mimeType === mimeType &&
-        part.inlineData.data === data
-      ) {
-        owner.add(part);
+      const group = before.groups.get(data);
+      if (group?.mimeType === mimeType && group.count === after.groups.get(data)?.count) {
+        group.owner?.add(part);
       }
     }
   };

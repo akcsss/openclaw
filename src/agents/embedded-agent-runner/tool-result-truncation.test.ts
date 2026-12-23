@@ -2,7 +2,6 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { estimateStringChars } from "@openclaw/normalization-core/cjk-chars";
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { SessionManager } from "openclaw/plugin-sdk/agent-sessions";
 import type { AssistantMessage, ToolResultMessage, UserMessage } from "openclaw/plugin-sdk/llm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,6 +22,7 @@ import type { SessionEntry as SessionStoreEntry } from "../../config/sessions/ty
 import { onInternalSessionTranscriptUpdate } from "../../sessions/transcript-events.js";
 import { observeMainThreadFs } from "../../test-utils/main-thread-fs-spies.test-support.js";
 import { useSessionStoreTempDirs } from "../../test-utils/session-state-cleanup.js";
+import type { AgentMessage } from "../runtime/index.js";
 import { formatFullOutputFooter } from "../sessions/tools/tool-contracts.js";
 import { makeAgentAssistantMessage } from "../test-helpers/agent-message-fixtures.js";
 import { prepareEmbeddedAttemptPromptContext } from "./run/attempt-prompt-build.js";

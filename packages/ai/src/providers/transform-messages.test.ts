@@ -173,7 +173,7 @@ it.each([
 
 it("preserves structured tool blocks while projecting only real images", () => {
   const resource = { type: "resource", uri: "file:///tmp/result.json" };
-  const blocks = [resource, image("a"), image(""), image("b"), resource, image("c")];
+  const blocks = [resource, null, image("a"), image(""), image("b"), resource, image("c")];
   const content = blocks as unknown as ToolResultMessage["content"];
   const projected = (transformMessages([toolResult(content)], model)[0] as ToolResultMessage)
     .content;

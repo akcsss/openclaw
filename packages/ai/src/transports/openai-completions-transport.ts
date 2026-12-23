@@ -337,7 +337,7 @@ export function streamOpenAICompletionsRequest(
             Array.isArray(message.content) &&
             message.content.some(
               (block) =>
-                block.type === "audio" && (message.role === "user" || !invalidAudioReason(block)),
+                block?.type === "audio" && (message.role === "user" || !invalidAudioReason(block)),
             ),
         )
       ) {

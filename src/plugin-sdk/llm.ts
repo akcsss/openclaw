@@ -1,3 +1,6 @@
+import { transformMessages as transformNativeMessages } from "@openclaw/ai/internal/shared";
+import { standardStreamContext, type StandardMessage, type Api, type Model } from "../llm/types.js";
+
 export type { ApiProvider } from "@openclaw/ai";
 export { PROVIDER_MODEL_INPUT, resolveProviderContext } from "@openclaw/ai/provider-types";
 export { resolveOpenAIRequestReasoning } from "../../packages/ai/src/providers/openai-request-reasoning.js";
@@ -29,7 +32,20 @@ export {
   buildBaseOptions,
   clampReasoning,
 } from "@openclaw/ai/internal/shared";
-export { transformMessages } from "@openclaw/ai/internal/shared";
+
+type TransformOptions<TApi extends Api> =
+  Parameters<typeof transformNativeMessages<TApi>> extends [unknown, unknown, ...infer Options]
+    ? Options
+    : never;
+
+export function transformMessages<TApi extends Api>(
+  messages: StandardMessage[],
+  model: Model<TApi>,
+  ...options: TransformOptions<TApi>
+): StandardMessage[] {
+  return standardStreamContext({ messages: transformNativeMessages(messages, model, ...options) })
+    .messages;
+}
 export { complete, completeSimple, stream, streamSimple } from "../llm/stream.js";
 export {
   hasRuntimeContextMarker,

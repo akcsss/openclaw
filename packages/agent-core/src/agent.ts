@@ -1,7 +1,7 @@
 import { prepareSystemPrompt, providerToolResultObserver } from "@openclaw/ai/internal/shared";
 import type {
   ImageContent,
-  NativeMessage as Message,
+  ToolResultMessage,
   Model,
   PreparedSystemPrompt,
   SimpleStreamOptions,
@@ -32,6 +32,7 @@ import {
 import type {
   AgentEvent,
   AgentLoopConfig,
+  AgentLlmMessage,
   AgentLoopTurnUpdate,
   AgentMessage,
   AgentState,
@@ -44,9 +45,11 @@ import type {
 
 export type { QueueMode } from "./types.js";
 
-function defaultConvertToLlm(messages: AgentMessage[]): Message[] {
+function defaultConvertToLlm<R extends ToolResultMessage>(
+  messages: AgentMessage<R>[],
+): AgentLlmMessage<R>[] {
   return messages.filter(
-    (message) =>
+    (message): message is AgentLlmMessage<R> =>
       message.role === "user" || message.role === "assistant" || message.role === "toolResult",
   );
 }
@@ -64,40 +67,43 @@ const DEFAULT_MODEL = {
   maxTokens: 0,
 } satisfies Model;
 
-type MutableAgentState<TTool extends AgentTool> = Omit<
-  AgentState<TTool>,
+type MutableAgentState<TTool extends AgentTool, R extends ToolResultMessage> = Omit<
+  AgentState<TTool, R>,
   "isStreaming" | "streamingMessage" | "pendingToolCalls" | "errorMessage"
 > & {
   isStreaming: boolean;
-  streamingMessage?: AgentMessage;
+  streamingMessage?: AgentMessage<R>;
   pendingToolCalls: Set<string>;
   errorMessage?: string;
 };
 
-export interface AgentOptions<TTool extends AgentTool = AgentTool> {
-  repetitionGuard?: AgentLoopConfig["repetitionGuard"];
+export interface AgentOptions<
+  TTool extends AgentTool = AgentTool,
+  R extends ToolResultMessage = ToolResultMessage,
+> {
+  repetitionGuard?: AgentLoopConfig<R>["repetitionGuard"];
   initialState?: Partial<
     Omit<
-      AgentState<TTool>,
+      AgentState<TTool, R>,
       "pendingToolCalls" | "isStreaming" | "streamingMessage" | "errorMessage"
     >
   >;
-  convertToLlm?: AgentLoopConfig["convertToLlm"];
-  transformContext?: NonNullable<AgentLoopConfig["transformContext"]>;
+  convertToLlm?: AgentLoopConfig<R>["convertToLlm"];
+  transformContext?: NonNullable<AgentLoopConfig<R>["transformContext"]>;
   runtime?: AgentCoreStreamRuntimeDeps;
   streamFn?: StreamFn;
-  getApiKey?: NonNullable<AgentLoopConfig["getApiKey"]>;
+  getApiKey?: NonNullable<AgentLoopConfig<R>["getApiKey"]>;
   onPayload?: SimpleStreamOptions["onPayload"];
   onResponse?: SimpleStreamOptions["onResponse"];
-  beforeToolCall?: NonNullable<AgentLoopConfig["beforeToolCall"]>;
-  resolveDeferredTool?: AgentLoopConfig["resolveDeferredTool"];
-  afterToolCall?: NonNullable<AgentLoopConfig["afterToolCall"]>;
-  afterToolOutcome?: NonNullable<AgentLoopConfig["afterToolOutcome"]>;
+  beforeToolCall?: NonNullable<AgentLoopConfig<R>["beforeToolCall"]>;
+  resolveDeferredTool?: AgentLoopConfig<R>["resolveDeferredTool"];
+  afterToolCall?: NonNullable<AgentLoopConfig<R>["afterToolCall"]>;
+  afterToolOutcome?: NonNullable<AgentLoopConfig<R>["afterToolOutcome"]>;
   prepareNextTurn?: (
     signal?: AbortSignal,
   ) => Promise<AgentLoopTurnUpdate | undefined> | AgentLoopTurnUpdate | undefined;
   prepareNextTurnWithContext?: (
-    context: PrepareNextTurnContext,
+    context: PrepareNextTurnContext<R>,
     signal?: AbortSignal,
   ) => Promise<AgentLoopTurnUpdate | undefined> | AgentLoopTurnUpdate | undefined;
   steeringMode?: QueueMode;
@@ -109,31 +115,61 @@ export interface AgentOptions<TTool extends AgentTool = AgentTool> {
   toolExecution?: ToolExecutionMode;
 }
 
-export class Agent<TTool extends AgentTool = AgentTool> {
-  private mutableState: MutableAgentState<TTool>;
+export type AgentCallbacks<R extends ToolResultMessage> = Pick<
+  AgentLoopConfig<R>,
+  | "beforeToolCall"
+  | "resolveDeferredTool"
+  | "afterToolCall"
+  | "afterToolOutcome"
+  | "convertToLlm"
+  | "transformContext"
+  | "prepareNextTurn"
+  | "shouldStopAfterTurn"
+  | "completesToolTurn"
+  | "consumeQueuedMessageCancellation"
+>;
+
+export interface AgentBoundary<R extends ToolResultMessage> {
+  callbacks: (config: AgentCallbacks<R>) => AgentCallbacks<ToolResultMessage>;
+  messages: (messages: AgentMessage[]) => AgentMessage<R>[];
+  message: (message: AgentMessage) => AgentMessage<R>;
+  event: (event: AgentEvent) => AgentEvent<R>;
+}
+
+export const nativeAgentBoundary: AgentBoundary<ToolResultMessage> = {
+  callbacks: (config) => config,
+  messages: (messages) => messages,
+  message: (message) => message,
+  event: (event) => event,
+};
+
+export class AgentImplementation<TTool extends AgentTool, R extends ToolResultMessage> {
+  private mutableState: MutableAgentState<TTool, R>;
   private preparedSystemPrompt?: PreparedSystemPrompt;
   private readonly listeners = new Set<
-    (event: AgentEvent, signal: AbortSignal) => Promise<void> | void
+    (event: AgentEvent<R>, signal: AbortSignal) => Promise<void> | void
   >();
   private readonly steeringQueue: PendingMessageQueue;
   private readonly followUpQueue: PendingMessageQueue;
   private toolRepeatState: ToolRepeatState = createToolRepeatState();
   private readonly toolInterruptions = new ToolInterruptions();
 
-  public convertToLlm: NonNullable<AgentOptions["convertToLlm"]>;
-  public transformContext?: NonNullable<AgentOptions["transformContext"]>;
+  public convertToLlm: NonNullable<AgentOptions<TTool, R>["convertToLlm"]>;
+  public transformContext?: NonNullable<AgentOptions<TTool, R>["transformContext"]>;
   public runtime?: AgentCoreStreamRuntimeDeps;
   public streamFn: StreamFn;
-  public repetitionGuard?: AgentLoopConfig["repetitionGuard"];
-  public getApiKey?: NonNullable<AgentOptions["getApiKey"]>;
-  public onPayload?: AgentOptions["onPayload"];
-  public onResponse?: AgentOptions["onResponse"];
-  public beforeToolCall?: NonNullable<AgentOptions["beforeToolCall"]>;
-  public resolveDeferredTool?: AgentOptions["resolveDeferredTool"];
-  public afterToolCall?: NonNullable<AgentOptions["afterToolCall"]>;
-  public afterToolOutcome?: NonNullable<AgentOptions["afterToolOutcome"]>;
-  public prepareNextTurn?: NonNullable<AgentOptions["prepareNextTurn"]>;
-  public prepareNextTurnWithContext?: NonNullable<AgentOptions["prepareNextTurnWithContext"]>;
+  public repetitionGuard?: AgentLoopConfig<R>["repetitionGuard"];
+  public getApiKey?: NonNullable<AgentOptions<TTool, R>["getApiKey"]>;
+  public onPayload?: AgentOptions<TTool, R>["onPayload"];
+  public onResponse?: AgentOptions<TTool, R>["onResponse"];
+  public beforeToolCall?: NonNullable<AgentOptions<TTool, R>["beforeToolCall"]>;
+  public resolveDeferredTool?: AgentOptions<TTool, R>["resolveDeferredTool"];
+  public afterToolCall?: NonNullable<AgentOptions<TTool, R>["afterToolCall"]>;
+  public afterToolOutcome?: NonNullable<AgentOptions<TTool, R>["afterToolOutcome"]>;
+  public prepareNextTurn?: NonNullable<AgentOptions<TTool, R>["prepareNextTurn"]>;
+  public prepareNextTurnWithContext?: NonNullable<
+    AgentOptions<TTool, R>["prepareNextTurnWithContext"]
+  >;
   private activeRun?: {
     promise: Promise<void>;
     resolve: () => void;
@@ -145,10 +181,13 @@ export class Agent<TTool extends AgentTool = AgentTool> {
   public maxRetryDelayMs?: number;
   public toolExecution: ToolExecutionMode;
 
-  constructor(options: AgentOptions<NoInfer<TTool>> = {}) {
+  constructor(
+    private readonly boundary: AgentBoundary<R>,
+    options: AgentOptions<NoInfer<TTool>, NoInfer<R>> = {},
+  ) {
     const initialState = options.initialState;
     let tools = initialState?.tools?.slice() ?? [];
-    let messages = initialState?.messages?.slice() ?? [];
+    let messages = boundary.messages(initialState?.messages?.slice() ?? []);
 
     this.mutableState = {
       systemPrompt: initialState?.systemPrompt ?? "",
@@ -163,15 +202,15 @@ export class Agent<TTool extends AgentTool = AgentTool> {
       get messages() {
         return messages;
       },
-      set messages(nextMessages: AgentMessage[]) {
-        messages = nextMessages.slice();
+      set messages(nextMessages: AgentMessage<R>[]) {
+        messages = boundary.messages(nextMessages.slice());
       },
       isStreaming: false,
       streamingMessage: undefined,
       pendingToolCalls: new Set<string>(),
       errorMessage: undefined,
     };
-    this.convertToLlm = options.convertToLlm ?? defaultConvertToLlm;
+    this.convertToLlm = options.convertToLlm ?? defaultConvertToLlm<R>;
     this.transformContext = options.transformContext;
     this.runtime = options.runtime;
     this.streamFn = resolveAgentCoreStreamFn(options.runtime, options.streamFn);
@@ -204,13 +243,13 @@ export class Agent<TTool extends AgentTool = AgentTool> {
   }
 
   subscribe(
-    listener: (event: AgentEvent, signal: AbortSignal) => Promise<void> | void,
+    listener: (event: AgentEvent<R>, signal: AbortSignal) => Promise<void> | void,
   ): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
-  get state(): AgentState<TTool> {
+  get state(): AgentState<TTool, R> {
     return this.mutableState;
   }
 
@@ -230,20 +269,25 @@ export class Agent<TTool extends AgentTool = AgentTool> {
     return this.followUpQueue.mode;
   }
 
-  steer(message: AgentMessage): void {
+  steer(message: AgentMessage<R>): void {
     this.admitSteeringMessage(message)();
   }
 
-  admitSteeringMessage(message: AgentMessage, timing?: "after-tool"): () => void {
-    return this.steeringQueue.admit(message, timing);
+  admitSteeringMessage(message: AgentMessage<R>, timing?: "after-tool"): () => void {
+    return this.steeringQueue.admit(this.boundary.message(message), timing);
   }
 
-  cancelSteeringMessage(predicate: (message: AgentMessage) => boolean): AgentMessage | undefined {
-    return this.steeringQueue.cancelFirst(predicate);
+  cancelSteeringMessage(
+    predicate: (message: AgentMessage<R>) => boolean,
+  ): AgentMessage<R> | undefined {
+    const found = this.steeringQueue.cancelFirst((message) =>
+      predicate(this.boundary.message(message)),
+    );
+    return found && this.boundary.message(found);
   }
 
-  followUp(message: AgentMessage): void {
-    this.followUpQueue.enqueue(message);
+  followUp(message: AgentMessage<R>): void {
+    this.followUpQueue.enqueue(this.boundary.message(message));
   }
 
   clearSteeringQueue(): void {
@@ -263,8 +307,8 @@ export class Agent<TTool extends AgentTool = AgentTool> {
     return this.steeringQueue.hasItems() || this.followUpQueue.hasItems();
   }
 
-  hasPendingSteeringMessage(predicate: (message: AgentMessage) => boolean): boolean {
-    return this.steeringQueue.hasPending(predicate);
+  hasPendingSteeringMessage(predicate: (message: AgentMessage<R>) => boolean): boolean {
+    return this.steeringQueue.hasPending((message) => predicate(this.boundary.message(message)));
   }
 
   get signal(): AbortSignal | undefined {
@@ -304,10 +348,10 @@ export class Agent<TTool extends AgentTool = AgentTool> {
     this.clearAllQueues();
   }
 
-  async prompt(message: AgentMessage | AgentMessage[]): Promise<void>;
+  async prompt(message: AgentMessage<R> | AgentMessage<R>[]): Promise<void>;
   async prompt(input: string, images?: ImageContent[]): Promise<void>;
   async prompt(
-    input: string | AgentMessage | AgentMessage[],
+    input: string | AgentMessage<R> | AgentMessage<R>[],
     images?: ImageContent[],
   ): Promise<void> {
     if (this.activeRun) {
@@ -315,7 +359,7 @@ export class Agent<TTool extends AgentTool = AgentTool> {
         "Agent is already processing a prompt. Use steer() or followUp() to queue messages, or wait for completion.",
       );
     }
-    let messages: AgentMessage[];
+    let messages: AgentMessage<R>[];
     if (Array.isArray(input)) {
       messages = input;
     } else if (typeof input !== "string") {
@@ -472,25 +516,27 @@ export class Agent<TTool extends AgentTool = AgentTool> {
       thinkingBudgets: this.thinkingBudgets,
       maxRetryDelayMs: this.maxRetryDelayMs,
       toolExecution: this.toolExecution,
-      beforeToolCall: this.beforeToolCall,
       toolRepeatGuard: getInternalToolRepeatPolicy(this)?.enabled,
       onToolRepeat: getInternalToolRepeatPolicy(this)?.onVerdict,
-      completesToolTurn: getInternalToolTurnCompletion(this),
       toolRepeatState: this.toolRepeatState,
-      resolveDeferredTool: this.resolveDeferredTool,
-      afterToolCall: this.afterToolCall,
-      afterToolOutcome: this.afterToolOutcome,
-      prepareNextTurn:
-        this.prepareNextTurnWithContext || this.prepareNextTurn
-          ? async (context) => {
-              if (this.prepareNextTurnWithContext) {
-                return await this.prepareNextTurnWithContext(context, this.signal);
+      ...this.boundary.callbacks({
+        beforeToolCall: this.beforeToolCall,
+        resolveDeferredTool: this.resolveDeferredTool,
+        afterToolCall: this.afterToolCall,
+        afterToolOutcome: this.afterToolOutcome,
+        prepareNextTurn:
+          this.prepareNextTurnWithContext || this.prepareNextTurn
+            ? async (context) => {
+                if (this.prepareNextTurnWithContext) {
+                  return await this.prepareNextTurnWithContext(context, this.signal);
+                }
+                return await this.prepareNextTurn?.(this.signal);
               }
-              return await this.prepareNextTurn?.(this.signal);
-            }
-          : undefined,
-      convertToLlm: this.convertToLlm,
-      transformContext: this.transformContext,
+            : undefined,
+        convertToLlm: this.convertToLlm,
+        transformContext: this.transformContext,
+      }),
+      completesToolTurn: getInternalToolTurnCompletion(this),
       getApiKey: this.getApiKey,
       getSteeringMessages,
       getFollowUpMessages: async () => this.followUpQueue.drain(),
@@ -504,7 +550,7 @@ export class Agent<TTool extends AgentTool = AgentTool> {
       setInternalBeforeRequest(config, async (signal) => {
         const messages = await beforeRequest(signal);
         if (messages?.length) {
-          this.mutableState.messages.push(...messages);
+          this.mutableState.messages.push(...this.boundary.messages(messages));
         }
         return messages;
       });
@@ -512,8 +558,9 @@ export class Agent<TTool extends AgentTool = AgentTool> {
     return config;
   }
 
-  private async processEvents(event: AgentEvent): Promise<void> {
-    let publishedToolResult =
+  private async processEvents(input: AgentEvent): Promise<void> {
+    const event = this.boundary.event(input);
+    let publishedToolResult: AgentMessage<R> | undefined =
       event.type === "message_end" && event.message.role === "toolResult"
         ? event.message
         : undefined;
@@ -587,10 +634,19 @@ export class Agent<TTool extends AgentTool = AgentTool> {
           event.message !== publishedToolResult &&
           this.mutableState.messages[messageIndex] === publishedToolResult
         ) {
-          publishedToolResult = event.message;
+          publishedToolResult = this.boundary.message(event.message);
           this.mutableState.messages[messageIndex] = publishedToolResult;
         }
       }
     }
+  }
+}
+
+export class Agent<TTool extends AgentTool = AgentTool> extends AgentImplementation<
+  TTool,
+  ToolResultMessage
+> {
+  constructor(options: AgentOptions<NoInfer<TTool>> = {}) {
+    super(nativeAgentBoundary, options);
   }
 }

@@ -1,8 +1,8 @@
 import type { Context } from "@openclaw/llm-core";
 import { DEFAULT_MISSING_TOOL_RESULT_TEXT } from "@openclaw/llm-core/types";
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as pairing from "../../packages/agent-core/src/harness/session/tool-result-pairing.js";
+import type { AgentMessage } from "./runtime/index.js";
 import {
   sanitizeToolCallInputs,
   makeMissingToolResult,

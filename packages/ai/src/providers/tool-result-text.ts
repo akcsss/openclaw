@@ -1,4 +1,5 @@
 import type { ToolCall } from "@openclaw/llm-core";
+import { isToolAudioNotice } from "@openclaw/llm-core/types";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { truncateUtf16Safe } from "@openclaw/normalization-core/utf16-slice";
 import { hasMediaPayload } from "../media-payload.js";
@@ -139,14 +140,6 @@ export function extractToolResultBlockText(block: unknown): string | undefined {
   return sanitizeSurrogates(truncateStructuredToolText(structured));
 }
 
-const toolAudioNotices = new WeakSet<object>();
-
-export function toolAudioNotice(text: string) {
-  const block = { type: "text" as const, text };
-  toolAudioNotices.add(block);
-  return block;
-}
-
 export function extractToolResultText(
   blocks: readonly unknown[],
   options?: { includeStructured?: boolean },
@@ -162,7 +155,7 @@ export function extractToolResultText(
       const text = extractToolResultBlockText(block);
       if (text) {
         explicitTexts.push(text);
-        hasToolText ||= !toolAudioNotices.has(block);
+        hasToolText ||= !isToolAudioNotice(block);
       }
     } else {
       structuredBlocks.push(block);

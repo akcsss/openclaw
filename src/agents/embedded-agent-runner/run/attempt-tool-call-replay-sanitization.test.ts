@@ -1,9 +1,9 @@
 import type { Context } from "@openclaw/llm-core";
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { describe, expect, it, vi } from "vitest";
 import * as pairingFacts from "../../../../packages/agent-core/src/harness/session/tool-pairing-facts.js";
 import * as pairing from "../../../../packages/agent-core/src/harness/session/tool-result-pairing.js";
 import { makeTextToolResult } from "../../../../test/helpers/text-tool-result.js";
+import type { AgentMessage } from "../../runtime/index.js";
 import { makeProviderModelFixture } from "../../test-helpers/provider-model-fixture.js";
 import { textToolResult } from "../../test-helpers/sparse-transcript.test-support.js";
 import { transformTransportMessages } from "../../transport-message-transform.js";

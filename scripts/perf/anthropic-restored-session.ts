@@ -11,7 +11,7 @@ import { prepareEmbeddedAttemptHistory } from "../../src/agents/embedded-agent-r
 import { normalizeMessagesForLlmBoundary } from "../../src/agents/embedded-agent-runner/run/attempt-llm-boundary.js";
 import { createToolResultPromptProjectionState } from "../../src/agents/embedded-agent-runner/session-prompt-state.js";
 import type { AgentMessage } from "../../src/agents/runtime/index.js";
-import { convertToLlm } from "../../src/agents/sessions/messages.js";
+import { convertToStandardMessages } from "../../src/agents/sessions/messages.js";
 import { projectSessionModelContextEntries } from "../../src/agents/sessions/session-manager-codec.js";
 import { SessionManager } from "../../src/agents/sessions/session-manager.js";
 import { SettingsManager } from "../../src/agents/sessions/settings-manager.js";
@@ -199,7 +199,7 @@ export async function measureRestoredAnthropicSession(options: {
   const send = async (messages: AgentMessage[]) => {
     const context: Context = {
       systemPrompt: "Inspect synthetic files accurately.",
-      messages: convertToLlm(normalizeMessagesForLlmBoundary(messages)),
+      messages: convertToStandardMessages(normalizeMessagesForLlmBoundary(messages)),
       tools: [
         {
           name: "lookup",

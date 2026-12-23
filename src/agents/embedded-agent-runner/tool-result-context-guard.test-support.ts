@@ -1,6 +1,6 @@
-import type { Agent, AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { expect } from "vitest";
 import { makeTextToolResult } from "../../../test/helpers/text-tool-result.js";
+import type { Agent, AgentMessage } from "../runtime/index.js";
 import { castAgentMessage } from "../test-helpers/agent-message-fixtures.js";
 import { installToolResultContextGuard } from "./tool-result-context-guard.js";
 

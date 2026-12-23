@@ -1,5 +1,7 @@
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
+import { standardSessionMessages } from "../../packages/agent-core/src/harness/messages.js";
 import { iterateSessionContextMessages } from "../../packages/agent-core/src/harness/session/session.js";
+import type { AgentMessage } from "../agents/runtime/index.js";
 import { sessionManagerReadTranscriptBranch } from "../agents/sessions/session-manager-view-types.js";
 import { SessionManager } from "../agents/sessions/session-manager.js";
 import type { TranscriptMessageAppendResult } from "../config/sessions/session-accessor.js";
@@ -50,7 +52,7 @@ import {
   resolveExplicitIncognitoAgentSqliteTarget,
   resolveOpenClawAgentSqlitePath,
 } from "../state/openclaw-agent-db.paths.js";
-import type { AgentMessage } from "./agent-core.js";
+import type { AgentMessage as StandardAgentMessage } from "./agent-core.js";
 import type {
   InternalSessionTranscriptWriteLockContext,
   InternalSessionTranscriptWriteLockParams,
@@ -174,7 +176,7 @@ export function validateCodexSessionTranscriptContextVersion(
 export function readCodexSessionContext<T>(
   target: SessionTranscriptRuntimeTarget,
   read: (
-    messages: Iterable<AgentMessage>,
+    messages: Iterable<StandardAgentMessage>,
     header: unknown,
     version?: SessionTranscriptContextVersion,
   ) => T,
@@ -199,7 +201,9 @@ export function readCodexSessionContext<T>(
     }
   }
   return withSessionContextAdmission(target, admission, () =>
-    readSessionTranscriptContextMessages(target, read),
+    readSessionTranscriptContextMessages(target, (messages, header, version) =>
+      read(standardSessionMessages(messages), header, version),
+    ),
   );
 }
 

@@ -1,8 +1,8 @@
 import { expectDefined } from "@openclaw/normalization-core";
 import { estimateStringCharsWithMinimumRawWeight } from "@openclaw/normalization-core/cjk-chars";
-import type { Agent, AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { freezeTrustedJsonSnapshot } from "../../shared/immutable-data.js";
+import type { Agent, AgentMessage } from "../runtime/index.js";
 import { projectSessionModelContextEntries } from "../sessions/session-manager-codec.js";
 import { toolResult } from "../sessions/session-message-fixtures.test-support.js";
 import { createToolResultPromptProjectionState } from "./session-prompt-state.js";

@@ -1,7 +1,18 @@
 import { expectTypeOf, it } from "vitest";
-import type { Agent, AgentOptions, StreamFn } from "./agent-core.js";
+import type {
+  Agent,
+  AgentOptions,
+  runAgentLoop,
+  buildSessionContext,
+  AgentEvent,
+  AgentMessage,
+  AgentToolResult,
+  AfterToolCallContext,
+  StreamFn,
+} from "./agent-core.js";
 import type {
   ApiProvider,
+  transformMessages,
   AssistantMessageEventStreamContract,
   Context,
   ImageContent,
@@ -40,4 +51,22 @@ it("accepts stream callbacks annotated with the SDK context", () => {
   expectTypeOf<AgentStream>().toExtend<StreamFn>();
   expectTypeOf<AgentStream>().toExtend<AgentOptions["streamFn"]>();
   expectTypeOf<AgentStream>().toExtend<Agent["streamFn"]>();
+});
+
+it("composes SDK message transforms and agent callbacks with standard tool results", () => {
+  type Result = Extract<AgentMessage, { role: "toolResult" }>;
+  type Completed = Extract<AgentEvent, { type: "turn_end" }>;
+  type Listener = Parameters<Agent["subscribe"]>[0];
+  type After = NonNullable<AgentOptions["afterToolCall"]>;
+  expectTypeOf<ReturnType<typeof transformMessages>>().toExtend<Context["messages"]>();
+  expectTypeOf<ReturnType<typeof buildSessionContext>["messages"]>().toExtend<AgentMessage[]>();
+  expectTypeOf<Awaited<ReturnType<typeof runAgentLoop>>>().toExtend<AgentMessage[]>();
+  expectTypeOf<Parameters<Parameters<typeof runAgentLoop>[3]>[0]>().toExtend<AgentEvent>();
+  expectTypeOf<Result>().toExtend<ToolResultMessage>();
+  expectTypeOf<Completed["toolResults"]>().toExtend<ToolResultMessage[]>();
+  expectTypeOf<AfterToolCallContext["result"]>().toExtend<AgentToolResult<unknown>>();
+  expectTypeOf<Parameters<After>[0]["result"]>().toExtend<AgentToolResult<unknown>>();
+  expectTypeOf<Parameters<Listener>[0]>().toExtend<AgentEvent>();
+  expectTypeOf<Agent["state"]["messages"]>().toExtend<AgentMessage[]>();
+  expectTypeOf<Awaited<ReturnType<Agent["convertToLlm"]>>>().toExtend<Message[]>();
 });

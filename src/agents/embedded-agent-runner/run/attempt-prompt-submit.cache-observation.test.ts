@@ -45,7 +45,7 @@ it("rechecks request authority after asynchronous observation before dispatch", 
   expect(provider).not.toHaveBeenCalled();
 });
 
-it("counts tool recordings for compaction without exposing sound to standard callbacks", async () => {
+it("counts only retained tool recordings for compaction without exposing sound to standard callbacks", async () => {
   const { PROVIDER_CONTEXT_HANDOFF } = await import("@openclaw/ai/provider-types");
   const { standardStreamContext } = await import("@openclaw/llm-core/types");
   const { estimateMessageTokenPressure } = await import("../../sessions/context-token-pressure.js");
@@ -53,7 +53,7 @@ it("counts tool recordings for compaction without exposing sound to standard cal
   const recording = {
     type: "audio" as const,
     mimeType: "audio/wav",
-    data: Buffer.alloc(960044).toString("base64"),
+    data: "A".repeat(12_000_000),
   };
   const result = {
     role: "toolResult" as const,
@@ -63,23 +63,25 @@ it("counts tool recordings for compaction without exposing sound to standard cal
     timestamp: 1,
     isError: false,
   };
-  const native = { messages: [result] };
+  const native = { messages: [{ ...result, toolCallId: "older" }, result] };
   const projected = standardStreamContext(native);
-  const pressure = estimateMessageTokenPressure(result);
-  let observed = 0;
+  const older = projected.messages[0];
+  assert(older);
+  const pressure = [estimateMessageTokenPressure(older), estimateMessageTokenPressure(result)];
+  let observed: number[] = [];
   activeSession.agent.streamFn = (model, context) => {
-    expect(context.messages[0]?.content).toEqual([
-      { type: "text", text: expect.stringContaining("audio omitted") },
-    ]);
+    for (const message of context.messages) {
+      expect(message.content).toEqual([
+        { type: "text", text: expect.stringContaining("audio omitted") },
+      ]);
+    }
     return createAssistantResultStream(createAssistant(model, "Done."));
   };
   await submitEmbeddedAttemptPrompt({
     ...createBaseInput(),
     activeSession,
     onModelRequest: async (_model, context) => {
-      const first = context.messages[0];
-      assert(first);
-      observed = estimateMessageTokenPressure(first);
+      observed = context.messages.map((message) => estimateMessageTokenPressure(message));
       return undefined;
     },
     promptActiveSession: async (_prompt, options) => {
@@ -91,7 +93,7 @@ it("counts tool recordings for compaction without exposing sound to standard cal
       await activeSession.agent.streamFn(testModel, projected, request);
     },
   });
-  expect(observed).toBe(pressure);
+  expect(observed).toEqual(pressure);
 });
 
 it("observes canonical request prefixes before managed cache consumption and skips compaction", async () => {

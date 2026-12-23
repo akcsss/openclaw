@@ -1,7 +1,7 @@
 import { estimateStringChars } from "@openclaw/normalization-core/cjk-chars";
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { describe, expect, it } from "vitest";
 import { makeTextToolResult } from "../../../test/helpers/text-tool-result.js";
+import type { AgentMessage } from "../runtime/index.js";
 import {
   estimateToolResultReductionPotential,
   truncateOversizedToolResultsInMessages,

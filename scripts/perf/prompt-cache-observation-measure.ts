@@ -9,17 +9,17 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { writeHeapSnapshot } from "node:v8";
 import type { AgentMessage } from "../../packages/agent-core/src/types.js";
+import type { Message } from "../../packages/llm-core/src/types.js";
 import { fingerprintMessage } from "../../src/agents/embedded-agent-runner/prompt-cache-history.js";
 import {
   createToolResultPromptProjectionState,
   recordToolResultPromptProjection,
 } from "../../src/agents/embedded-agent-runner/session-prompt-state.js";
 import { bindToolResultPromptProjectionKeys } from "../../src/agents/embedded-agent-runner/tool-result-projection-key.js";
-import { convertToLlm } from "../../src/agents/sessions/messages.js";
+import { convertToStandardMessages } from "../../src/agents/sessions/messages.js";
 import { normalizeTranscriptJsonValue } from "../../src/config/sessions/transcript-json-normalize.js";
 import { isOwnedTranscriptPayload } from "../../src/config/sessions/transcript-json.js";
 import { cloneTranscriptView } from "../../src/config/sessions/transcript-snapshot.js";
-import type { Message } from "../../src/llm/types.js";
 import { isDeeplyFrozenPlainData } from "../../src/shared/immutable-data.js";
 import { startCollectedHeapSampling } from "../lib/heap-sampling.ts";
 
@@ -198,7 +198,7 @@ function hydrate(session: ReturnType<typeof createSession>) {
   if (values.hydration === "retained") {
     session.retainedMessages = messages;
   }
-  session.messages = convertToLlm(
+  session.messages = convertToStandardMessages(
     projection
       ? projection.normalizeMessagesForLlmBoundary(
           projection.projectToolResultMessages({
