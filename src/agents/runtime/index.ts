@@ -1,4 +1,4 @@
-export { Agent } from "../../plugin-sdk/agent-core.runtime.js";
+export { NativeRuntimeAgent as Agent } from "../../plugin-sdk/agent-core.runtime.js";
 export type { AgentOptions } from "../../../packages/agent-core/src/agent.js";
 export {
   bashExecutionToText,

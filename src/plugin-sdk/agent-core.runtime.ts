@@ -55,5 +55,5 @@ export function bindAgent<TTool extends AgentTool, R extends ToolResultMessage>(
   return bound;
 }
 
-export const Agent = bindAgent<AgentTool, ToolResultMessage>(nativeAgentBoundary);
-export type Agent = InstanceType<typeof Agent>;
+export const NativeRuntimeAgent = bindAgent<AgentTool, ToolResultMessage>(nativeAgentBoundary);
+export type NativeRuntimeAgent = InstanceType<typeof NativeRuntimeAgent>;

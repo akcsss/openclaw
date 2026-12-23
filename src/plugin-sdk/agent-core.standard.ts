@@ -66,7 +66,7 @@ function turn(input: ShouldStopAfterTurnContext): ShouldStopAfterTurnContext<Res
     toolResults: results(input.toolResults),
   };
 }
-export function buildSessionContext(...args: Parameters<typeof buildNativeSessionContext>) {
+export function buildStandardSessionContext(...args: Parameters<typeof buildNativeSessionContext>) {
   const session = buildNativeSessionContext(...args);
   return { ...session, messages: messages(session.messages) };
 }
@@ -136,7 +136,7 @@ function callbacks<T extends AgentCallbacks<Result>>(
 
 export const standardAgentBoundary: AgentBoundary<Result> = { callbacks, messages, message, event };
 
-export function convertToLlm(input: AgentMessage[]): StandardMessage[] {
+export function convertStandardAgentMessages(input: AgentMessage[]): StandardMessage[] {
   return standardStreamContext({ messages: convertNative(input) }).messages;
 }
 

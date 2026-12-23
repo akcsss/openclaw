@@ -21,7 +21,7 @@ import {
   shouldCompact,
   type AgentEvent,
 } from "./agent-core.js";
-import { Agent as RuntimeAgent } from "./agent-core.runtime.js";
+import { NativeRuntimeAgent as RuntimeAgent } from "./agent-core.runtime.js";
 
 it("observes native steering through the SDK prototype and keeps recordings in the host history", () => {
   const clip = { type: "audio" as const, mimeType: "audio/wav", data: "Y2xpcA==" };

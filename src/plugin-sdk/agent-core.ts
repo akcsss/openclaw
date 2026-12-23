@@ -27,7 +27,11 @@ export type AgentOptions = CoreAgentOptions<StandardAgentTool, StandardToolResul
 export const Agent = bindAgent<StandardAgentTool, StandardToolResultMessage>(standardAgentBoundary);
 export type Agent = InstanceType<typeof Agent>;
 
-export { runAgentLoop, convertToLlm, buildSessionContext } from "./agent-core.standard.js";
+export {
+  runAgentLoop,
+  convertStandardAgentMessages as convertToLlm,
+  buildStandardSessionContext as buildSessionContext,
+} from "./agent-core.standard.js";
 export { streamProxy } from "../agents/runtime/proxy.js";
 export type { ProxyAssistantMessageEvent, ProxyStreamOptions } from "../agents/runtime/proxy.js";
 
