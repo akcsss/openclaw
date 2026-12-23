@@ -120,7 +120,7 @@ export type EmbeddedRunAttemptInternalParams<
     | "onMemoryFlushModelProgress"
     | "beforeRecoveryCompaction"
   > & {
-    resumeAfterEngineCompaction?: true;
+    preserveActiveTurn?: true;
     toolUsageRankingSeed?: InternalSessionEntry["toolUsageRankingSeed"];
     toolUsageRecorder?: RunToolUsageRecorder;
     bindWatchdogAttempt?: (attempt: SessionControllerWatchdogAttempt) => void;
