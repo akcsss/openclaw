@@ -1,4 +1,5 @@
 import type { Context, Model, NativeContext } from "@openclaw/llm-core";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { assistantMessage } from "../provider-transport-parity.test-support.js";
 import {
@@ -29,6 +30,7 @@ import {
   wireMessage,
   wireUser,
 } from "./openai-stream-cases.test-support.js";
+import { buildProviderReplayContext } from "./provider-replay-context.js";
 
 const model: Model<"openai-responses"> = { ...responsesLoopbackModel, input: ["text", "image"] };
 const wav: AudioContent = { type: "audio", data: "UklGRgQAAABXQVZF", mimeType: "audio/wav" };
@@ -213,51 +215,160 @@ it("sends managed tool audio once in a labelled user message after the function 
   ]);
 });
 
-it("keeps accepted recording history on a persistent tool continuation at the audio limit", async () => {
-  const server = await createResponsesLoopbackServer((turn) => {
-    const item = turn < 3 ? wireCall(String(turn), "read") : wireMessage("msg_done", "done");
-    return [
-      outputItem("done", item, 0),
-      completedResponse(`resp_${turn}`, [item], { store: true }),
-    ];
-  });
-  onTestFinished(() => server.close());
+it("admits only generated tool audio when rebuilding a compacted Persistent deadline", async () => {
+  const server = await loopback();
+  const sessionId = "compacted-audio";
   const persistentReasoning = new PersistentResponsesTurn();
-  const requestOptions = {
-    ...options,
-    persistentReasoning,
-    onPayload: (payload: unknown) => Object.assign({}, payload, { store: true }),
+  const call = { type: "toolCall" as const, id: "call_one", name: "read", arguments: {} };
+  const first = {
+    ...assistantMessage(model, [call], { stopReason: "toolUse", responseId: "one" }),
+    openclawResponsesInputReplay: {
+      timing: {
+        ...buildProviderReplayContext(model, { sessionId }),
+        items: [
+          {
+            index: 0,
+            item: {
+              type: "current_time_reminder",
+              id: "ctr_one",
+              current_time: "2026-12-07T14:01:00Z",
+            },
+          },
+        ],
+      },
+    },
   };
-  const context: NativeContext = { messages: [userMessage("Read both files.")] };
-  const send = async () => (await transport(model, context, requestOptions)).result();
-  for (const id of [1, 2]) {
-    const reply = await send();
-    const call = reply.content.find((block) => block.type === "toolCall");
-    if (!call) {
-      throw new Error(reply.errorMessage ?? "Missing read call");
-    }
-    context.messages.push(reply, {
-      role: "toolResult",
-      toolCallId: call.id,
-      toolName: "read",
-      timestamp: id + 1,
-      isError: false,
-      content: [{ ...wav, data: (id === 1 ? "A" : "B").repeat(12_000_000) }],
-    });
-  }
-  const result = await send();
-  expect(result.errorMessage).toBeUndefined();
-  expect(result.stopReason).toBe("stop");
-  expect(server.requests[1]?.previous_response_id).toBe("resp_1");
-  expect(server.rawRequests[1]).toContain('"type":"input_audio"');
-  expect(server.requests[2]).toMatchObject({
-    previous_response_id: "resp_2",
-    input: [
+  const native: NativeContext = {
+    messages: [
+      userMessage("summary"),
+      first,
       {
+        role: "toolResult",
+        toolCallId: call.id,
+        toolName: call.name,
+        timestamp: 2,
+        isError: false,
+        content: [wav],
+      },
+      userMessage("resume"),
+      assistantMessage(model, [text("Fixed.")], { responseId: "fixed" }),
+      userMessage("another question"),
+    ],
+  };
+  const send = async (handoff: ProviderContext) => {
+    const request = {
+      ...options,
+      sessionId,
+      persistentReasoning,
+      [PROVIDER_CONTEXT_HANDOFF]: async () => handoff,
+      onPayload: (payload: unknown) => structuredClone(payload),
+    };
+    const { context, ...replay } = persistentReasoning.restoreCompactedContext(
+      model,
+      standardStreamContext(native),
+      sessionId,
+      () => [],
+      request,
+    );
+    expect(replay.missingDeadline).toBeDefined();
+    const prepared = {
+      ...request,
+      missingCompactedDeadline: replay.missingDeadline,
+      takeCompactedInput: replay.takeCompactedInput,
+    };
+    return (await transport(model, context, prepared)).result();
+  };
+  const extra = { ...userMessage(""), content: [text("Audio from tool result #1 (read):"), wav] };
+  expect((await send({ messages: [...native.messages, extra] })).stopReason).toBe("error");
+  expect(server.requests).toHaveLength(0);
+  expect((await send(native)).stopReason).toBe("stop");
+  expect(server.requests).toHaveLength(1);
+  expect(server.requests[0]?.input).toEqual([
+    wireUser("summary"),
+    expect.objectContaining({ type: "function_call", call_id: call.id }),
+    { type: "function_call_output", call_id: call.id, output: "(see attached audio)" },
+    {
+      type: "message",
+      role: "user",
+      content: [{ type: "input_text", text: "Audio from tool result #1 (read):" }, wireWav],
+    },
+    wireUser("resume"),
+    expect.objectContaining({
+      role: "assistant",
+      content: [{ type: "output_text", text: "Fixed.", annotations: [] }],
+    }),
+    expect.objectContaining({ type: "configuration_update" }),
+    wireUser("another question"),
+  ]);
+});
+
+it.each([
+  { stored: true, compact: false },
+  { stored: true, compact: true },
+  { stored: false, compact: true },
+])(
+  "budgets Persistent tool audio against submitted history (stored=$stored, compact=$compact)",
+  async ({ stored, compact }) => {
+    const server = await createResponsesLoopbackServer((turn) => {
+      const item = turn < 4 ? wireCall(String(turn), "read") : wireMessage("msg_done", "done");
+      return [
+        outputItem("done", item, 0),
+        completedResponse(`resp_${turn}`, [item], { store: stored }),
+      ];
+    });
+    onTestFinished(() => server.close());
+    const persistentReasoning = new PersistentResponsesTurn();
+    const requestOptions = {
+      ...options,
+      persistentReasoning,
+      onPayload: (payload: unknown) => Object.assign({}, payload, { store: stored }),
+    };
+    const context: NativeContext = { messages: [userMessage("Read all files.")] };
+    const send = async () => (await transport(model, context, requestOptions)).result();
+    const first = "A".repeat(12_000_000);
+    const second = "B".repeat(12_000_000);
+    for (const [i, data] of [first, second, wav.data].entries()) {
+      const reply = await send();
+      const call = reply.content.find((block) => block.type === "toolCall");
+      if (!call) {
+        throw new Error(reply.errorMessage ?? "Missing read call");
+      }
+      if (compact && i === 1) {
+        persistentReasoning.recordCompaction([reply]);
+        context.messages = [userMessage("summary")];
+      }
+      context.messages.push(reply, {
+        role: "toolResult",
+        toolCallId: call.id,
+        toolName: "read",
+        timestamp: i + 2,
+        isError: false,
+        content: [{ ...wav, data }],
+      });
+    }
+    const result = await send();
+    expect(result.errorMessage).toBeUndefined();
+    expect(result.stopReason).toBe("stop");
+    expect(server.requests.map((request) => request.previous_response_id)).toEqual(
+      stored
+        ? [undefined, "resp_1", "resp_2", "resp_3"]
+        : [undefined, undefined, undefined, undefined],
+    );
+    const recordings = server.rawRequests.map((body) =>
+      [first, second, wav.data].map((data) => body.split(data).length - 1),
+    );
+    expect(recordings).toEqual([
+      [0, 0, 0],
+      [1, 0, 0],
+      [stored ? 0 : 1, stored && compact ? 1 : 0, 0],
+      [stored ? 0 : 1, 0, 1],
+    ]);
+    if (!stored || !compact) {
+      expect(server.requests[2]?.input).toContainEqual({
         type: "function_call_output",
         call_id: "call_2",
-        output: expect.stringContaining("recording history limit reached"),
-      },
-    ],
-  });
-});
+        output: "(tool audio omitted: recording history limit reached)",
+      });
+    }
+  },
+);

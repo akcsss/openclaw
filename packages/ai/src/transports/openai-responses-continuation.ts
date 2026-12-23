@@ -5,6 +5,7 @@ import { sha256StableValue } from "@openclaw/normalization-core/node-crypto";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { ResponseInput, ResponseOutputItem } from "openai/resources/responses/responses.js";
 import { getAiTransportHost, resolveAiTransportHeaderSentinels } from "../host.js";
+import type { ToolAudioReplay } from "../providers/tool-result-audio.js";
 import {
   getSessionResourceOwnerId,
   registerSessionResourceCleanup,
@@ -21,6 +22,7 @@ import {
   matchCompletedReplies,
   persistentChainLostError,
   restoreCompactedResponsesDeadline,
+  responsesToolAudioItems,
 } from "./openai-responses-input-replay.js";
 import {
   getResponsesInputOrigin,
@@ -805,7 +807,7 @@ function persistentTransitionIndex(
   let timed = false;
   let replied = false;
   for (const [index, item] of input.entries()) {
-    if ("role" in item && item.role === "user") {
+    if ("role" in item && item.role === "user" && !responsesToolAudioItems.has(item)) {
       if (replied && !timed) {
         start = index;
       }
@@ -823,6 +825,11 @@ function persistentTransitionIndex(
 export class PersistentResponsesTurn {
   #compacted = false;
   #toolResultRounds: readonly number[] = [];
+  #toolAudioReplay?: ToolAudioReplay;
+
+  get toolAudioReplay() {
+    return this.#toolAudioReplay;
+  }
 
   get committedToolResultRounds(): readonly number[] | undefined {
     return this.#compacted || !this.#toolResultRounds.length ? undefined : this.#toolResultRounds;
@@ -925,6 +932,24 @@ export class PersistentResponsesTurn {
       response?.stopReason === "toolUse" &&
       response.responseId === this.#previous.lastResponseId,
     );
+    if (this.#compacted && response?.responseId) {
+      let bytes = 0;
+      for (const item of this.#replay ?? []) {
+        if (!isRecord(item) || !responsesToolAudioItems.has(item) || !Array.isArray(item.content)) {
+          continue;
+        }
+        for (const block of item.content) {
+          if (
+            isRecord(block) &&
+            isRecord(block.input_audio) &&
+            typeof block.input_audio.data === "string"
+          ) {
+            bytes += Buffer.byteLength(block.input_audio.data);
+          }
+        }
+      }
+      this.#toolAudioReplay = bytes ? { afterResponseId: response.responseId, bytes } : undefined;
+    }
   }
 
   // Only commit() advances these: a failed request must stay retryable from the last confirmed response.

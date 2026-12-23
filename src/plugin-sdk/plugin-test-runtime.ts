@@ -124,6 +124,7 @@ export async function createAgentHarnessHostCapabilitiesForTest(params: {
   attempt: AgentHarnessHostTestAttempt;
   pluginId: string;
   nativeModelPolicySupport?: "exact";
+  toolAudio?: boolean;
   operatorSource?: PluginHarnessTestOperatorSource;
 }) {
   const { createAgentHarnessHostCapabilities } =
@@ -136,6 +137,7 @@ export async function createAgentHarnessHostCapabilitiesForTest(params: {
     attempt: { ...params.attempt, admittedRunContext },
     pluginId: params.pluginId,
     nativeModelPolicySupport: params.nativeModelPolicySupport,
+    toolAudio: params.toolAudio,
   });
   harnessHostAdmissionsForTest.set(host.capabilities, admission);
   return {

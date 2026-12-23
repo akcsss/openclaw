@@ -4,11 +4,17 @@ import { toErrorObject } from "openclaw/plugin-sdk/error-runtime";
 import { boundedJsonUtf8Bytes } from "openclaw/plugin-sdk/text-utility-runtime";
 import { defineCodexBuildState } from "../build-state.js";
 import { readCodexInferenceMetadata, type CodexInferenceMetadata } from "./inference-metadata.js";
-import { isJsonObject, type JsonObject } from "./protocol.js";
+import { MAX_BODY_BYTES } from "./inference-upload.js";
+import {
+  isJsonObject,
+  type CodexDynamicToolCallOutputContentItem,
+  type JsonObject,
+} from "./protocol.js";
 
 export { CODEX_INFERENCE_GENERATION_KEY } from "./inference-metadata.js";
 
 const MAX_CONTEXT_BYTES = 256 * 1024;
+const READ_AUDIO_ENVELOPE_BYTES = 64 * 1024;
 const MAX_ACTIVE_ROOTS = 64;
 const MAX_PREPARED_PREFIXES = 256;
 const MAX_RETAINED_REQUEST_BYTES = 32 * 1024 * 1024;
@@ -124,6 +130,7 @@ function retainRequest(
 }
 
 type Registration = {
+  remainingReadAudioBytes?: number;
   generation: string;
   text: string;
   forkPrefix?: JsonObject;
@@ -285,6 +292,29 @@ export function createCodexInferenceContext(assertClientCurrent: () => void) {
         assertCurrent: params.assertCurrent,
       });
     },
+    limitReadAudio(threadId: string, items: CodexDynamicToolCallOutputContentItem[]) {
+      const registration = roots.get(threadId);
+      if (registration?.remainingReadAudioBytes === undefined) {
+        return items;
+      }
+      let remaining = registration.remainingReadAudioBytes;
+      const bounded = items.map((item): CodexDynamicToolCallOutputContentItem => {
+        if (item.type !== "inputAudio" || typeof item.audioUrl !== "string") {
+          return item;
+        }
+        const bytes = Buffer.byteLength(item.audioUrl);
+        if (bytes > remaining) {
+          return {
+            type: "inputText",
+            text: "[Audio omitted: Codex inference request size limit. Read a shorter clip or start a new thread.]",
+          };
+        }
+        remaining -= bytes;
+        return item;
+      });
+      registration.remainingReadAudioBytes = remaining;
+      return bounded;
+    },
     forget(threadId: string) {
       forgetRequest(prefixes.get(threadId));
       prefixes.delete(threadId);
@@ -407,8 +437,14 @@ export function createCodexInferenceContext(assertClientCurrent: () => void) {
         assertCurrent: registration.assertCurrent,
         signal: registration.controller.signal,
         retain: retainedPrefix
-          ? (bytes: number) =>
-              retainRequest(retainedPrefix, preparedBody, bytes, prefix ? undefined : projection)
+          ? (bytes: number) => {
+              const available = MAX_BODY_BYTES - bytes - READ_AUDIO_ENVELOPE_BYTES;
+              registration.remainingReadAudioBytes =
+                preparedBody.previous_response_id == null
+                  ? available
+                  : Math.min(available, registration.remainingReadAudioBytes ?? available);
+              retainRequest(retainedPrefix, preparedBody, bytes, prefix ? undefined : projection);
+            }
           : undefined,
       };
     },

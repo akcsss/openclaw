@@ -335,6 +335,27 @@ export function preserveCompactedTransition(
   };
 }
 
+export const responsesToolAudioItems = new WeakSet<object>();
+
+export function preserveResponsesToolAudio(input: ResponseInput) {
+  if (!input.some((item) => responsesToolAudioItems.has(item))) {
+    return undefined;
+  }
+  const users = input.filter((item) => "role" in item && item.role === "user");
+  return (submitted: ResponseInput) => {
+    let index = 0;
+    for (const item of submitted) {
+      if (!("role" in item) || item.role !== "user") {
+        continue;
+      }
+      const original = users[index++];
+      if (original && responsesToolAudioItems.has(original) && projectedJsonEqual(original, item)) {
+        responsesToolAudioItems.add(item);
+      }
+    }
+  };
+}
+
 function compactedDialogue(
   input: readonly unknown[],
   completed?: ReadonlyMap<unknown, string>,
@@ -343,7 +364,11 @@ function compactedDialogue(
   const dialogue: Array<DialogueIdentity & { index: number }> = [];
   for (let index = 0; index < end; index++) {
     const item = input[index];
-    if (isRecord(item) && (item.role === "user" || item.role === "assistant")) {
+    if (
+      isRecord(item) &&
+      !responsesToolAudioItems.has(item) &&
+      (item.role === "user" || item.role === "assistant")
+    ) {
       dialogue.push({ ...messageIdentity(item), index, completed: completed?.get(item) });
     }
   }
@@ -357,7 +382,9 @@ export function matchCompletedReplies(
 ): ReadonlySet<number> {
   const replay = source === "provider-replay";
   const end = replay
-    ? input.findLastIndex((item) => isRecord(item) && item.role === "user") + 1
+    ? input.findLastIndex(
+        (item) => isRecord(item) && item.role === "user" && !responsesToolAudioItems.has(item),
+      ) + 1
     : input.length;
   const expected = replay
     ? admitted.slice(0, admitted.findLastIndex((item) => item.user) + 1)

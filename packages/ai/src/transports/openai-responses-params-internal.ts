@@ -139,6 +139,7 @@ function responsesInputOptions(
   return {
     providerInput: options?.[PROVIDER_MODEL_INPUT],
     committedToolResultRounds: options?.persistentReasoning?.committedToolResultRounds,
+    toolAudioReplay: options?.persistentReasoning?.toolAudioReplay,
     includeSystemPrompt: !payloadPolicy.usesInstructionsField,
     replayResponsesItemIds,
     authProfileId: options?.authProfileId,

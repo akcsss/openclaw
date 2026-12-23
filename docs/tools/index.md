@@ -128,8 +128,9 @@ local `path`.
 Ask the agent to read a WAV or MP3 file by path. With a compatible model and connection,
 `read` sends the recording itself to the model, so it can hear tone, music, and background
 sounds. If the model cannot receive audio or the file exceeds 16 MiB, `read` explains why it
-omitted the recording. It does not substitute a transcript. Saved session history keeps a notice
-instead of the recording. After a restart, ask the agent to read the file again.
+omitted the recording. It does not substitute a transcript. OpenClaw's saved transcript keeps a notice
+instead of the recording. Codex can retain the audio in its own thread history. If the audio is
+unavailable after a restart, ask the agent to read the file again.
 
 ## Large tool results
 

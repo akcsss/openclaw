@@ -54,6 +54,7 @@ import {
 import {
   isTimingItem,
   preserveCompactedTransition,
+  preserveResponsesToolAudio,
   recordResponsesInputReplay,
 } from "./openai-responses-input-replay.js";
 import type { OpenAIResponsesReplayMode } from "./openai-responses-item-recovery.js";
@@ -236,6 +237,10 @@ function createResponsesTransportExecutor(config: {
           request.model === astraModel &&
           request.multi_agent?.enabled !== true;
         const prepareRequest = async (request: ReturnType<typeof config.buildRequest>) => {
+          const restoreToolAudio =
+            persistent && responsesOptions?.[PROVIDER_MODEL_INPUT]?.includes("audio")
+              ? preserveResponsesToolAudio(request.input)
+              : undefined;
           let params = request;
           const validatePayload =
             persistent && responsesOptions?.missingCompactedDeadline && options?.onPayload
@@ -265,6 +270,7 @@ function createResponsesTransportExecutor(config: {
             delete params.top_p;
           }
           params = sanitizeResponsesImagePayload(params);
+          restoreToolAudio?.(params.input);
           if (!persistent && Array.isArray(params.input) && params.input.some(isTimingItem)) {
             params.input = params.input.filter((item) => !isTimingItem(item));
           }

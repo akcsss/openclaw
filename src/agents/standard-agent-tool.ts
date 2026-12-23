@@ -11,7 +11,7 @@ export function standardAgentTool<T extends TSchema, D>(
   }
   return copyAgentToolMetadata(
     tool,
-    { ...tool, execute: standardToolExecution<T, D>(tool.execute) },
+    { ...tool, execute: standardToolExecution<T, D>(tool.execute.bind(tool)) },
     standardAgentTool,
   );
 }

@@ -489,8 +489,9 @@ describe.runIf(process.platform === "linux")("remote sandbox fs bridge (GNU shel
         limitBytes: 5,
         maxBytes,
       });
-    await put("notes.bin", "first line");
-    await expect(read()).resolves.toEqual(Buffer.from("first line"));
+    const log = Buffer.from("\u001b[0m\u001b[31mred\u001b[0m");
+    await put("notes.bin", log);
+    await expect(read()).resolves.toEqual(log);
     expect(calls.filter((command) => command.args?.[0] === "read")).toHaveLength(1);
     await expect(read(8)).rejects.toMatchObject({ code: "too-large" });
     const utf16 = Buffer.from("\uFEFF😃 text", "utf16le");

@@ -202,7 +202,7 @@ it.each(["mounted", "readFile-only"])("pages %s text, not oversized audio", asyn
   const bridge = kind === "mounted" ? await createMountedBridge() : createReadFileOnlyBridge();
   const tool = createSandboxedReadTool({ root: "/workspace", bridge, modelHasAudio: true });
   const file = join(root, "notes.bin");
-  await writeFile(file, "first line\nsecond line\n" + "x".repeat(MAX_AUDIO_BYTES));
+  await writeFile(file, "\u001b[31mred\u001b[0m\nsecond line\n" + "x".repeat(MAX_AUDIO_BYTES));
   const readPage = () =>
     tool.execute("page", { path: "/workspace/notes.bin", offset: 2, limit: 1 });
   expect((await readPage()).content[0]).toMatchObject({

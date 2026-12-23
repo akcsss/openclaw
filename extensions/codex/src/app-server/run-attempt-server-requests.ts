@@ -18,6 +18,7 @@ import {
 import { recordCodexDynamicToolResult } from "./dynamic-tool-result-projection.js";
 import { routeCodexAppServerElicitationRequest } from "./elicitation-bridge.js";
 import { shouldEmitTranscriptToolProgress } from "./event-projector-tool-progress.js";
+import { getCodexInferenceThread } from "./inference-routing.js";
 import { readCodexDynamicToolCallParams } from "./protocol-validators.js";
 import type { JsonValue } from "./protocol.js";
 import type { CodexAttemptLifecycleController } from "./run-attempt-lifecycle-controller.js";
@@ -294,6 +295,18 @@ export function createCodexAttemptServerRequestController(
               });
             },
           });
+          if (
+            call.tool === "read" &&
+            response.contentItems.some((item) => item.type === "inputAudio")
+          ) {
+            const route = getCodexInferenceThread(resourceState.client, call.threadId);
+            if (route) {
+              response.contentItems = route.context.limitReadAudio(
+                call.threadId,
+                response.contentItems,
+              );
+            }
+          }
           recordCodexDynamicToolResult(
             projector,
             call,

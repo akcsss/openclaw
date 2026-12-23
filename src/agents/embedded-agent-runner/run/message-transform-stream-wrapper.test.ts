@@ -18,6 +18,8 @@ import type { StreamFn } from "../../runtime/index.js";
 import type { SandboxFsBridge } from "../../sandbox/fs-bridge.js";
 import { makeAssistantMessageFixture } from "../../test-helpers/assistant-message-fixtures.js";
 import { makeProviderModelFixture } from "../../test-helpers/provider-model-fixture.js";
+import { createToolResultPromptProjectionState } from "../session-prompt-state.js";
+import { truncateOversizedToolResultsInMessages } from "../tool-result-truncation.js";
 import {
   sanitizeReplayToolCallIdsForStream,
   wrapStreamFnSanitizeMalformedToolCalls,
@@ -444,6 +446,67 @@ const readResult = (toolCallId: string) => ({
   isError: false,
   timestamp: 2,
 });
+
+it.each([
+  { remove: false, current: true },
+  { remove: true, current: true },
+  { remove: false, current: false },
+  { remove: true, current: false },
+])(
+  "preserves only surviving recordings across prompt truncation (remove: $remove, current: $current)",
+  async ({ remove, current }) => {
+    const literal = text("(audio omitted: provider does not support audio input)");
+    const original = {
+      messages: [
+        { ...readResult("clip"), content: [text("long ".repeat(3000)), literal, readAudio] },
+      ],
+    };
+    const stream = vi.fn<StreamFn>(() => createAssistantMessageEventStream());
+    const model = makeProviderModelFixture({
+      id: "demo",
+      provider: "test",
+      api: "openai-responses",
+      baseUrl: "https://example.invalid",
+    });
+    const state = current ? createToolResultPromptProjectionState() : undefined;
+    const wrapped = wrapStreamFnWithMessageTransform(stream, (messages) => {
+      const projected = truncateOversizedToolResultsInMessages(
+        messages,
+        8192,
+        4096,
+        undefined,
+        state,
+      );
+      return projected.messages.map((message) =>
+        remove && message.role === "toolResult"
+          ? Object.assign({}, message, { content: message.content.slice(0, 2) })
+          : message,
+      );
+    });
+    for (let request = 0; request < (current ? 2 : 1); request++) {
+      await wrapped(model, standardStreamContext(original), {
+        [PROVIDER_CONTEXT_HANDOFF]: async () => original,
+      });
+      const invocation = stream.mock.calls.at(request);
+      if (!invocation) {
+        throw new Error("Missing stream invocation");
+      }
+      const [, standard, options] = invocation;
+      const projected = standard.messages[0];
+      if (projected?.role !== "toolResult") {
+        throw new Error("Missing projected tool result");
+      }
+      expect(projected.content).toHaveLength(remove ? 2 : 3);
+      expect(projected.content.every((block) => block.type === "text")).toBe(true);
+      expect(JSON.stringify(projected.content)).not.toContain(readAudio.data);
+      expect(JSON.stringify(projected.content).length).toBeLessThan(5000);
+      expect((await resolveProviderContext(standard, options)).messages[0]?.content).toEqual([
+        ...projected.content.slice(0, 2),
+        ...(remove ? [] : [readAudio]),
+      ]);
+    }
+  },
+);
 
 it("keeps tool recordings out of the legacy stream context and available in the provider handoff", async () => {
   const result = readResult("r");

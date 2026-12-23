@@ -34,7 +34,7 @@ import {
   type ProviderModel,
   type ProviderStreamOptions,
 } from "../provider-types.js";
-import { projectToolAudio } from "../providers/tool-result-audio.js";
+import { projectToolAudio, type ToolAudioReplay } from "../providers/tool-result-audio.js";
 import {
   describeToolResultMediaPlaceholder,
   extractToolResultBlockText,
@@ -55,7 +55,10 @@ import {
   type ReplayableResponseReasoningItem,
 } from "./openai-responses-contracts.js";
 import { supportsNativeOpenAIResponsesEndpoint } from "./openai-responses-endpoint.js";
-import { createResponsesInputReplay } from "./openai-responses-input-replay.js";
+import {
+  createResponsesInputReplay,
+  responsesToolAudioItems,
+} from "./openai-responses-input-replay.js";
 import {
   readOpenAIResponsesItemRecoveryAnchor,
   resolveOpenAIResponsesItemRecovery,
@@ -275,6 +278,7 @@ export { createAssistantOutput as createOpenAIResponsesAssistantOutput } from ".
 export type ConvertResponsesMessagesOptions = {
   providerInput?: ProviderModel["input"];
   committedToolResultRounds?: readonly number[];
+  toolAudioReplay?: ToolAudioReplay;
   includeSystemPrompt?: boolean;
   replayResponsesItemIds?: boolean;
   sessionId?: string;
@@ -429,8 +433,9 @@ function convertResponsesMessagesWithStyle(
   const replayMessages = projectToolAudio(
     transformedMessages,
     supportsAudio,
-    undefined,
+    responsesToolAudioItems,
     options?.committedToolResultRounds,
+    options?.toolAudioReplay,
   );
   let msgIndex = 0;
   let recoveryAnchor = replayPlan.anchor;
@@ -728,7 +733,11 @@ function convertResponsesMessagesWithStyle(
     } else {
       messages.push(...output);
     }
-    if (output.length > 0 || !providerStyle) {
+    if (responsesToolAudioItems.has(msg)) {
+      for (const item of output) {
+        responsesToolAudioItems.add(item);
+      }
+    } else if (output.length > 0 || !providerStyle) {
       msgIndex += 1;
     }
   }

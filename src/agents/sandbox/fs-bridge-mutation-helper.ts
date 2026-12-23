@@ -47,7 +47,7 @@ const sandboxPinnedReadPython = [
 export const SANDBOX_PINNED_READ_PYTHON_SHELL_LITERAL = `'${sandboxPinnedReadPython.replaceAll("'", `'\\''`)}'`;
 
 const sandboxPinnedContentReadPython = [
-  "import codecs, subprocess, sys, unicodedata",
+  "import codecs, re, subprocess, sys, unicodedata",
   "limit = int(sys.argv.pop())",
   `reader = ${JSON.stringify(sandboxPinnedReadPython)}`,
   "with subprocess.Popen([sys.executable, '-c', reader, *sys.argv[1:]], stdout=subprocess.PIPE) as guest:",
@@ -55,6 +55,7 @@ const sandboxPinnedContentReadPython = [
   "    try:",
   "        encoding = 'utf-16' if prefix.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) else 'utf-8'",
   "        text = codecs.getincrementaldecoder(encoding)(errors='strict').decode(prefix, final=False)",
+  "        text = re.sub(r'\\x1b(?=\\[|\\Z)', '', text)",
   "        bounded = any(c not in '\\t\\r\\n' and unicodedata.category(c) == 'Cc' for c in text)",
   "    except UnicodeDecodeError:",
   "        bounded = True",

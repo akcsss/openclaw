@@ -44,8 +44,9 @@ function buildProviderToolSchemaParams<TSchemaType extends TSchema = TSchema, TR
       modelApi: params.modelApi,
       model: params.model,
       tools: params.tools.map((tool: AnyAgentTool) => {
-        const execute = standardToolExecution(tool.execute);
-        executions?.set(execute, tool.execute);
+        const native: AnyAgentTool["execute"] = (...args) => tool.execute(...args);
+        const execute = standardToolExecution(native);
+        executions?.set(execute, native);
         return { ...tool, execute };
       }),
     },

@@ -29,6 +29,7 @@ import { readToolExecutionRefusal } from "../tool-effect-receipt.js";
 import { resolveToolResultBudget, toolResultFitsBudget } from "../tool-result-limits.js";
 import { wrapToolWithGatewayCallerIdentity } from "../tools/gateway-caller-context.js";
 import { runAgentHarnessAfterToolCallHook } from "./hook-helpers.js";
+import { projectHostTool } from "./host-bound-tool.js";
 import { createAgentHarnessToolExecutionBoundaryRegistry } from "./tool-execution.js";
 import { runAgentHarnessToolInvocation } from "./tool-invocation.js";
 import {
@@ -210,6 +211,36 @@ it.each([
     } else {
       expect(execution.observerResult).toEqual(result);
     }
+  },
+);
+
+it.each(["direct", "standard", "native"])(
+  "keeps the %s executor's original receiver",
+  async (path) => {
+    class ReceiverTool {
+      name = "exec";
+      label = "exec";
+      description = "Execute a tool.";
+      parameters = Type.Object({});
+      #value = "original";
+      async execute() {
+        return textToolResult(this.#value, {});
+      }
+    }
+    const source = new ReceiverTool();
+    const tool = path === "direct" ? source : projectHostTool(source, path === "native");
+    const execution = await runAgentHarnessToolInvocation({
+      tool,
+      call: { ...call, arguments: {} },
+      signal: new AbortController().signal,
+      boundaries: createAgentHarnessToolExecutionBoundaryRegistry(),
+      applyMiddleware: async (event) => event.result,
+      onResult: (result) => result,
+      onError: ({ error }) => {
+        throw error;
+      },
+    });
+    expect(execution.result.content).toEqual([{ type: "text", text: "original" }]);
   },
 );
 

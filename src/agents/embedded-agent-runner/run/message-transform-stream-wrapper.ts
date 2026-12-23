@@ -3,7 +3,12 @@ import {
   type ProviderContext,
   type ProviderStreamOptions,
 } from "@openclaw/ai/provider-types";
-import { standardStreamContext, type NativeContext as Context } from "@openclaw/llm-core/types";
+import {
+  isToolMediaNotice,
+  standardStreamContext,
+  type AudioContent,
+  type NativeContext as Context,
+} from "@openclaw/llm-core/types";
 import type { StreamFn } from "openclaw/plugin-sdk/agent-core";
 import {
   readPersistedMediaFacts,
@@ -53,24 +58,39 @@ export function wrapStreamFnWithMessageTransform(
       let source = nextContext;
       if (incoming) {
         const original = await incoming();
-        const recordings = new Map(
-          original.messages.flatMap((message, index) => {
-            const projected = messages[index];
-            return message.role === "toolResult" &&
-              projected?.role === "toolResult" &&
-              projected.toolCallId === message.toolCallId &&
-              Array.isArray(message.content) &&
-              message.content.some((block) => block?.type === "audio")
-              ? [[projected.content, message.content] as const]
-              : [];
-          }),
-        );
+        const recordings = new Map<object, AudioContent>();
+        original.messages.forEach((message, index) => {
+          const projected = messages[index];
+          if (
+            message.role !== "toolResult" ||
+            projected?.role !== "toolResult" ||
+            projected.toolCallId !== message.toolCallId ||
+            !Array.isArray(message.content)
+          ) {
+            return;
+          }
+          message.content.forEach((block, position) => {
+            const notice = projected.content[position];
+            if (block?.type === "audio" && notice && isToolMediaNotice(notice)) {
+              recordings.set(notice, block);
+            }
+          });
+        });
         if (recordings.size) {
           source = {
             ...nextContext,
             messages: nextContext.messages.map((message) => {
-              const content = message.role === "toolResult" && recordings.get(message.content);
-              return content ? { ...message, content } : message;
+              if (
+                message.role !== "toolResult" ||
+                !Array.isArray(message.content) ||
+                !message.content.some((block) => recordings.has(block))
+              ) {
+                return message;
+              }
+              return {
+                ...message,
+                content: message.content.map((block) => recordings.get(block) ?? block),
+              };
             }),
           };
         }

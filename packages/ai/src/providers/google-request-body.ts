@@ -211,9 +211,11 @@ export function fitGoogleAudioHistory(
   }
   let bytes = initialBytes;
   const turns = Array.isArray(request.contents) ? request.contents : [];
-  const tools: { turnIndex: number; part: Record<string, unknown>; bytes: number }[] = [];
+  const tools: { turnIndex: number; part: Record<string, unknown>; cost: number }[] = [];
+  let toolBytes = 0;
   let hasCurrentAudio = false;
 
+  const toolReplacementBytes = Buffer.byteLength(JSON.stringify({ text: toolOmission }));
   const replacementBytes = Buffer.byteLength(JSON.stringify({ text: historyOmission }));
   for (const [turnIndex, turn] of turns.entries()) {
     if (!isRecord(turn) || turn.role !== "user" || !Array.isArray(turn.parts)) {
@@ -229,7 +231,11 @@ export function fitGoogleAudioHistory(
         continue;
       }
       if (toolAudio?.has(part)) {
-        tools.push({ turnIndex, part, bytes: Buffer.byteLength(JSON.stringify(part)) });
+        const cost = Buffer.byteLength(JSON.stringify(part)) - toolReplacementBytes;
+        if (cost > 0) {
+          tools.push({ turnIndex, part, cost });
+          toolBytes += cost;
+        }
         continue;
       }
       if (!historicalAudio?.has(part)) {
@@ -247,18 +253,14 @@ export function fitGoogleAudioHistory(
     }
   }
 
-  const toolReplacementBytes = Buffer.byteLength(JSON.stringify({ text: toolOmission }));
-  for (const candidate of tools.toSorted(
-    (a, b) => a.turnIndex - b.turnIndex || b.bytes - a.bytes,
-  )) {
-    if (bytes < GOOGLE_REQUEST_BYTES_EXCLUSIVE) {
-      break;
+  bytes -= toolBytes;
+  tools.sort((a, b) => a.turnIndex - b.turnIndex || b.cost - a.cost);
+  for (const { part, cost } of tools.toReversed()) {
+    if (bytes + cost < GOOGLE_REQUEST_BYTES_EXCLUSIVE) {
+      bytes += cost;
+    } else {
+      replaceGooglePartWithText(part, toolOmission);
     }
-    if (candidate.bytes <= toolReplacementBytes) {
-      continue;
-    }
-    bytes -= candidate.bytes - toolReplacementBytes;
-    replaceGooglePartWithText(candidate.part, toolOmission);
   }
   if (bytes >= GOOGLE_REQUEST_BYTES_EXCLUSIVE && hasCurrentAudio) {
     throw new Error(

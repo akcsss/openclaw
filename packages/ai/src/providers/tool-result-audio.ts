@@ -30,12 +30,20 @@ function* toolAudioOrder(messages: ProviderMessage[], committed?: readonly numbe
   }
 }
 
+export type ToolAudioReplay = { afterResponseId: string; bytes: number };
+
 export function selectToolAudio(
   messages: ProviderMessage[],
   onRetained?: (messageIndex: number, blockIndex: number, audio: AudioContent) => void,
   committed?: readonly number[],
+  replay?: ToolAudioReplay,
 ) {
-  let remaining = MAX_ENCODED_TOOL_AUDIO_BYTES;
+  const replayEnd = replay
+    ? messages.findLastIndex(
+        (message) => message.role === "assistant" && message.responseId === replay.afterResponseId,
+      )
+    : -1;
+  let remaining = MAX_ENCODED_TOOL_AUDIO_BYTES - (replay?.bytes ?? 0);
   const omitted = new Map<number, Set<number>>();
   for (const i of toolAudioOrder(messages, committed)) {
     const message = messages[i];
@@ -48,7 +56,7 @@ export function selectToolAudio(
         continue;
       }
       const bytes = Buffer.byteLength(block.data);
-      if (bytes <= remaining) {
+      if (i > replayEnd && bytes <= remaining) {
         remaining -= bytes;
         onRetained?.(i, j, block);
       } else {
@@ -106,8 +114,10 @@ export function projectToolAudio(
   supported: boolean | "request",
   projectedTurns?: WeakSet<object>,
   committed?: readonly number[],
+  replay?: ToolAudioReplay,
 ): ProviderMessage[] {
-  const omitted = supported === true ? selectToolAudio(messages, undefined, committed) : undefined;
+  const omitted =
+    supported === true ? selectToolAudio(messages, undefined, committed, replay) : undefined;
   let projected: ProviderMessage[] | undefined;
   let attachments: ModelInputContent[] = [];
   let index = 0;

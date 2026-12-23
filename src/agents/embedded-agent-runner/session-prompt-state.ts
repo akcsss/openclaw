@@ -1088,6 +1088,9 @@ export function recordToolResultPromptProjection(
         return block;
       }
       const text = texts[textIndex++]!;
+      if (text === block.text) {
+        return block;
+      }
       return {
         ...block,
         text,

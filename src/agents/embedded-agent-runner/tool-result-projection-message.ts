@@ -46,7 +46,10 @@ function mergeProjectedToolResultMessage(
       return [block];
     }
     const text = projectedText[textIndex++];
-    return text === undefined ? [] : [Object.assign({}, block, { text })];
+    if (text === undefined) {
+      return [];
+    }
+    return [text === block.text ? block : Object.assign({}, block, { text })];
   });
   return { ...message, content: mergedContent };
 }

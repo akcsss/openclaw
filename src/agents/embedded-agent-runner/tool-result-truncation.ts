@@ -1,3 +1,4 @@
+import { isToolMediaNotice } from "@openclaw/llm-core/types";
 import { estimateStringChars } from "@openclaw/normalization-core/cjk-chars";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { normalizeLowercaseStringOrEmpty } from "@openclaw/normalization-core/string-coerce";
@@ -484,8 +485,8 @@ export function truncateToolResultMessage<T extends object>(
     const text = textChars > 0 && isToolResultTextBlock(block) ? block.text : undefined;
     const small =
       text !== undefined &&
-      text.length <= minKeepChars &&
-      estimateToolResultTextChars(text) <= minKeepChars;
+      (isToolMediaNotice(block) ||
+        (text.length <= minKeepChars && estimateToolResultTextChars(text) <= minKeepChars));
     const noticeChars =
       text === undefined
         ? 0
@@ -512,6 +513,9 @@ export function truncateToolResultMessage<T extends object>(
       return block;
     }
     const preserveBlock = preserveSmallBlocks && small;
+    if (preserveBlock && isToolMediaNotice(block)) {
+      return block;
+    }
     const blockShare = reducibleChars > 0 ? textChars / reducibleChars : 0;
     const blockBudget = preserveBlock
       ? textChars

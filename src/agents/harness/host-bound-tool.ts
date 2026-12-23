@@ -2,6 +2,7 @@ import {
   attachInternalToolExecutionPreparer,
   getInternalToolExecutionPreparer,
 } from "../../../packages/agent-core/src/internal-hooks.js";
+import type { AgentTool } from "../../../packages/agent-core/src/types.js";
 import type { SessionSourceAssertion } from "../../config/sessions/session-source-authority.js";
 import { copyAgentToolMetadata } from "../agent-tool-metadata.js";
 import {
@@ -13,7 +14,7 @@ import { rewrapToolWithBeforeToolCallHook } from "../agent-tools.before-tool-cal
 import type { BeforeToolCallMetadataScope } from "../before-tool-call-metadata.js";
 import { standardAgentTool } from "../standard-agent-tool.js";
 import { markToolExecutionNotStarted as registerTrustedToolNoStartError } from "../tool-effect-receipt.js";
-import type { AnyAgentTool } from "../tools/common.js";
+import type { AnyAgentTool, StandardAnyAgentTool } from "../tools/common.js";
 import { wrapToolWithGatewayCallerIdentity } from "../tools/gateway-caller-context.js";
 import type { AgentWorkspaceReadiness } from "../workspace-readiness.js";
 import type { AgentHarnessHostCapabilities } from "./host-capability-types.js";
@@ -28,18 +29,21 @@ const nativeToolBinders = new WeakMap<
   NativeToolBinder
 >();
 
-const nativeExecutions = new WeakMap<AnyAgentTool["execute"], AnyAgentTool["execute"]>();
+const nativeTools = new WeakMap<AnyAgentTool["execute"], AnyAgentTool>();
 
 export function projectHostTool(tool: AnyAgentTool, toolAudio: boolean) {
-  const projected = standardAgentTool(tool);
+  const projected: StandardAnyAgentTool = standardAgentTool(tool);
   if (toolAudio && projected.execute !== tool.execute) {
-    nativeExecutions.set(projected.execute, tool.execute);
+    nativeTools.set(projected.execute, tool);
+    if (tool.name === "read") {
+      projected.catalogMode = "direct-only";
+    }
   }
   return projected;
 }
 
-export function resolveHostToolExecution(tool: AnyAgentTool) {
-  return nativeExecutions.get(tool.execute) ?? tool.execute;
+export function resolveHostTool(tool: AnyAgentTool) {
+  return nativeTools.get(tool.execute) ?? tool;
 }
 
 export function createHarnessToolBinder(bind: NativeToolBinder) {
@@ -95,7 +99,7 @@ export function gateBoundTool(
   observeResult: (result: unknown, toolName: string) => void,
   workspaceReadiness?: AgentWorkspaceReadiness,
 ): AnyAgentTool {
-  const execute = tool.execute;
+  const execute: AgentTool["execute"] = tool.execute;
   const sourcePreparer = getInternalToolExecutionPreparer(tool);
   if (!execute && !sourcePreparer) {
     return tool;
@@ -133,7 +137,7 @@ export function gateBoundTool(
             } catch (error) {
               throw registerTrustedToolNoStartError(error);
             }
-            return acceptResult(await execute(...args));
+            return acceptResult(await execute.call(tool, ...args));
           },
         }
       : {}),

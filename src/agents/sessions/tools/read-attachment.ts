@@ -7,7 +7,8 @@ export function hasTextHeader(buffer: Buffer): boolean {
     const text = new TextDecoder(encoding, { fatal: true }).decode(buffer.subarray(0, 4096), {
       stream: true,
     });
-    return !/(?![\t\r\n])\p{Cc}/u.test(text);
+    // eslint-disable-next-line no-control-regex -- A CSI escape can straddle the prefix boundary.
+    return !/(?![\t\r\n]|\u001b(?:\[|$))\p{Cc}/u.test(text);
   } catch {
     return false;
   }

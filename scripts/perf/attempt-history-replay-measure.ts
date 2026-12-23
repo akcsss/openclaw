@@ -5,7 +5,11 @@ import { Session, type HeapProfiler } from "node:inspector/promises";
 import { loadavg, tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import type { Context, Model } from "../../packages/llm-core/src/types.js";
+import {
+  standardStreamContext,
+  type Context,
+  type Model,
+} from "../../packages/llm-core/src/types.js";
 import type { AgentMessage, StreamFn } from "../../src/agents/runtime/index.js";
 import type { TranscriptPolicy } from "../../src/agents/transcript-policy.types.js";
 import { startCollectedHeapSampling } from "../lib/heap-sampling.ts";
@@ -65,7 +69,7 @@ const { truncateOversizedToolResultsInMessages } =
   await import("../../src/agents/embedded-agent-runner/tool-result-truncation.js");
 const { SessionManager } = await import("../../src/agents/sessions/session-manager.js");
 const { SettingsManager } = await import("../../src/agents/sessions/settings-manager.js");
-const { convertToStandardMessages } = await import("../../src/agents/sessions/messages.js");
+const { convertToLlm } = await import("../../src/agents/sessions/messages.js");
 const { makeProviderModelFixture } =
   await import("../../src/agents/test-helpers/provider-model-fixture.js");
 const { freezeTranscriptSnapshot } =
@@ -281,6 +285,7 @@ function createPipeline(history: AgentMessage[]) {
   const input = {
     attempt,
     prepared: {
+      systemPrompt: {},
       sessionRuntime: {
         agentSession: {
           activeSession: {
@@ -351,7 +356,7 @@ function createPipeline(history: AgentMessage[]) {
       stamp("prompt", promptStarted);
       const boundaryStarted = process.threadCpuUsage();
       const normalize = createLlmBoundaryMessageNormalizer({ timezone: "UTC" });
-      const messages = convertToStandardMessages(
+      const messages = convertToLlm(
         normalize([...projected.messages, runtimeUser], {
           sessionVersion: 4,
           userTranscriptContexts,
@@ -370,7 +375,7 @@ function createPipeline(history: AgentMessage[]) {
         toolNames,
         policy,
         model.provider,
-      )(model, { systemPrompt, messages });
+      )(model, standardStreamContext({ systemPrompt, messages }));
       stamp("stream", streamStarted);
       stamp("total", started);
       assert(forwarded);

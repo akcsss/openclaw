@@ -1,3 +1,6 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { onAgentEvent, type AgentEventPayload } from "openclaw/plugin-sdk/agent-harness-runtime";
 import {
   createProcessPollDeliveryContract,
@@ -12,14 +15,21 @@ import {
 import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
 import { initializeGlobalHookRunner } from "openclaw/plugin-sdk/hook-runtime";
 import { MAX_TIMER_TIMEOUT_MS } from "openclaw/plugin-sdk/number-runtime";
-import { createMockPluginRegistry } from "openclaw/plugin-sdk/plugin-test-runtime";
+import {
+  createMockPluginRegistry,
+  createAgentHarnessHostCapabilitiesForTest,
+} from "openclaw/plugin-sdk/plugin-test-runtime";
 import { setRuntimeConfigSnapshot } from "openclaw/plugin-sdk/runtime-config-snapshot";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { readAttemptTerminal } from "./attempt-terminal.test-helper.js";
 import { createDynamicToolCall, textToolResult } from "./dynamic-tools.test-support.js";
 import { setCodexTestToolFactory } from "./host-capability.test-support.js";
+import { CODEX_INFERENCE_GENERATION_KEY } from "./inference-context.js";
+import { getCodexInferenceThread, ownCodexInferenceClient } from "./inference-routing.js";
+import { MAX_BODY_BYTES } from "./inference-upload.js";
 import {
   flattenCodexDynamicToolFunctions,
+  isJsonObject,
   type CodexDynamicToolCallParams,
   type CodexThreadStartParams,
 } from "./protocol.js";
@@ -118,6 +128,74 @@ function observeDiagnostics() {
 setupRunAttemptTestHooks();
 
 describe("runCodexAppServerAttempt dynamic tools", () => {
+  it("shares remaining relay space across reads and refreshes it from the next full request", async () => {
+    const harness = createStartedThreadHarness(async (method) =>
+      method === "account/read" ? { account: { type: "apiKey" } } : undefined,
+    );
+    ownCodexInferenceClient(harness.client);
+    const params = createTestParams();
+    params.runtimePlan = createCodexRuntimePlanFixture();
+    setCodexTestModelSupportsTools(params, true);
+    const wav = Buffer.alloc(192 * 1024);
+    Buffer.from(
+      "524946462800000057415645666d74201000000001000100803e0000007d000002001000646174610400000001000200",
+      "hex",
+    ).copy(wav);
+    wav.writeUInt32LE(wav.length - 8, 4);
+    wav.writeUInt32LE(wav.length - 44, 40);
+    const data = wav.toString("base64");
+    await mkdir(params.workspaceDir, { recursive: true });
+    await writeFile(path.join(params.workspaceDir, "sample.wav"), wav);
+    const host = await createAgentHarnessHostCapabilitiesForTest({
+      attempt: params,
+      pluginId: "codex",
+      nativeModelPolicySupport: "exact",
+      toolAudio: true,
+    });
+    onTestFinished(host.close);
+    params.hostCapabilities = host.capabilities;
+    const run = runCodexAppServerAttempt(params);
+    await run.waitForTurnAccepted();
+    const declaration = harness.requests.find(({ method }) => method === "thread/start")
+      ?.params as CodexThreadStartParams;
+    expect(
+      flattenCodexDynamicToolFunctions(declaration.dynamicTools ?? []).map((tool) => tool.name),
+    ).toContain("read");
+    const read = (id: string) => callTool(harness, "read", id, { path: "sample.wav" });
+    const start = harness.requests.find(({ method }) => method === "turn/start")?.params;
+    const route = getCodexInferenceThread(harness.client, "thread-1");
+    assert(route && isJsonObject(start) && isJsonObject(start.responsesapiClientMetadata));
+    const generation = start.responsesapiClientMetadata[CODEX_INFERENCE_GENERATION_KEY];
+    assert(typeof generation === "string");
+    const observe = (bytes: number) =>
+      route.context
+        .prepare({ input: [] }, { requestKind: "turn", threadId: "thread-1", generation })
+        .retain?.(bytes);
+    observe(MAX_BODY_BYTES - 384 * 1024);
+    const label = { type: "inputText", text: "Read audio file [audio/wav]" };
+    const audio = {
+      success: true,
+      contentItems: [label, { type: "inputAudio", audioUrl: `data:audio/wav;base64,${data}` }],
+    };
+    const omitted = {
+      success: true,
+      contentItems: [
+        label,
+        {
+          type: "inputText",
+          text: expect.stringContaining("Audio omitted: Codex inference request size limit"),
+        },
+      ],
+    };
+    const pair = await Promise.all([read("first"), read("second")]);
+    expect(pair).toEqual(expect.arrayContaining([audio, omitted]));
+    observe(MAX_BODY_BYTES - 128 * 1024);
+    expect(await read("third")).toEqual(omitted);
+    observe(1024);
+    expect(await read("fourth")).toEqual(audio);
+    await completeRun(harness, run);
+  });
+
   it("enforces Gateway policy on an owner turn's tool declarations and callbacks", async () => {
     const task = createRuntimeDynamicTool("managed_task");
     task.parameters = {
