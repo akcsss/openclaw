@@ -1,7 +1,7 @@
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { useAutoCleanupTempDirTracker } from "../../../test/helpers/temp-dir.js";
-import type { AgentToolResult } from "../../agents/runtime/index.js";
+import type { StandardAgentToolResult } from "../../agents/runtime/index.js";
 import type { OpenClawConfig } from "../../config/config.js";
 import {
   loadSessionEntryReadOnly,
@@ -40,7 +40,7 @@ const route = {
 };
 
 async function sendThroughPluginAction(
-  handleAction: (cfg: OpenClawConfig) => Promise<AgentToolResult<unknown>>,
+  handleAction: (cfg: OpenClawConfig) => Promise<StandardAgentToolResult<unknown>>,
   sourceReplySessionKey?: string,
 ): Promise<{ coreSends: number; history: unknown[] }> {
   return await withOpenClawTestState({ scenario: "minimal" }, async () => {
