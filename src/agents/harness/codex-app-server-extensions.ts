@@ -1,3 +1,4 @@
+import { standardToolResult } from "../../llm/types.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import type {
   CodexAppServerExtensionContext,
@@ -6,7 +7,6 @@ import type {
   CodexAppServerToolResultEvent,
 } from "../../plugins/codex-app-server-extension-types.js";
 import { getPluginValueInstance } from "../../plugins/plugin-instance-scope.js";
-import type { AgentToolResult } from "../runtime/index.js";
 
 const log = createSubsystemLogger("agents/harness");
 
@@ -37,14 +37,14 @@ export function createCodexAppServerToolResultExtensionRunner(
   return {
     async applyToolResultExtensions(
       event: CodexAppServerToolResultEvent,
-    ): Promise<AgentToolResult<unknown>> {
+    ): Promise<CodexAppServerToolResultEvent["result"]> {
       await initPromise;
-      let lastAcceptedResult = event.result;
+      let lastAcceptedResult = standardToolResult(event.result);
       for (const handler of handlers) {
         try {
           const next = await handler({ ...event, result: lastAcceptedResult }, ctx);
           if (next?.result) {
-            lastAcceptedResult = next.result;
+            lastAcceptedResult = standardToolResult(next.result);
           }
         } catch (error) {
           const detail = error instanceof Error ? error.message : String(error);

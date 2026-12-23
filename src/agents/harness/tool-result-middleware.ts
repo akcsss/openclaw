@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { AgentToolResult } from "../../../packages/agent-core/src/types.js";
+import { standardToolResult } from "../../llm/types.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import type {
   AgentToolResultMiddleware,
@@ -284,16 +285,14 @@ function projectNestedAudio(details: unknown) {
   };
 }
 
-async function applyHandler(
-  handler: AgentToolResultMiddleware,
+export async function applyProjectedToolResultMiddleware(
   event: NativeToolResultMiddlewareEvent,
-  ctx: AgentToolResultMiddlewareContext,
-  current: NativeResult,
+  apply: (event: AgentToolResultMiddlewareEvent) => Promise<NativeResult | undefined>,
 ): Promise<NativeResult> {
+  const current = event.result;
   const nested = projectNestedAudio(current.details);
   if (!nested && isSdkResult(current)) {
-    const next = await handler({ ...event, result: current }, ctx);
-    return next?.result ?? current;
+    return (await apply({ ...event, result: current })) ?? current;
   }
   const content = current.content;
   const projected: OpenClawAgentToolResult["content"] = content.map((block) =>
@@ -301,7 +300,7 @@ async function applyHandler(
   );
   const original = projected.map((block) => ({ ...block }));
   const result = { ...current, content: projected, details: nested?.details ?? current.details };
-  const next = (await handler({ ...event, result }, ctx))?.result ?? result;
+  const next = (await apply({ ...event, result })) ?? result;
   return next.content === projected &&
     isDeepStrictEqual(projected, original) &&
     (!nested || nested.unchanged(next.details))
@@ -333,7 +332,12 @@ export function createAgentToolResultMiddlewareApplier(
     try {
       let current = normalizeNativeToolResult(event.result);
       for (const handler of handlersForRun) {
-        current = normalizeNativeToolResult(await applyHandler(handler, event, ctx, current));
+        current = normalizeNativeToolResult(
+          await applyProjectedToolResultMiddleware(
+            { ...event, result: current },
+            async (projected) => (await handler(projected, ctx))?.result,
+          ),
+        );
       }
       return reconcileDeliveredMessagingFailure(current, deliveredMessagingFallback);
     } catch {
@@ -350,6 +354,20 @@ export function createAgentToolResultMiddlewareRunner(
   return {
     async applyToolResultMiddleware(event: NativeToolResultMiddlewareEvent): Promise<NativeResult> {
       return (await apply(event)) ?? event.result;
+    },
+  };
+}
+
+export function createStandardAgentToolResultMiddlewareRunner(
+  ctx: AgentToolResultMiddlewareContext,
+  handlers?: AgentToolResultMiddleware[],
+) {
+  const runner = createAgentToolResultMiddlewareRunner(ctx, handlers);
+  return {
+    async applyToolResultMiddleware(
+      event: AgentToolResultMiddlewareEvent,
+    ): Promise<OpenClawAgentToolResult> {
+      return standardToolResult(await runner.applyToolResultMiddleware(event));
     },
   };
 }

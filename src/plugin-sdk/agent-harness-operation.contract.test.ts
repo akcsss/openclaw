@@ -4,6 +4,11 @@ import type {
   MessagingToolSend,
   readEmbeddedMessageDeliveryFact,
 } from "./agent-harness-runtime.js";
+import type {
+  createAgentToolResultMiddlewareRunner,
+  createCodexAppServerToolResultExtensionRunner,
+  OpenClawAgentToolResult,
+} from "./agent-harness.js";
 
 type ReleasedOperation = NonNullable<AgentHarnessAttemptParams["replyOperation"]>;
 
@@ -38,4 +43,15 @@ describe("released harness operation observations", () => {
     expectTypeOf<ReleasedOperation["turnKind"]>().toEqualTypeOf<"visible" | "queued_followup">();
     expectTypeOf<ReturnType<typeof describeResult>>().toEqualTypeOf<string>();
   });
+});
+
+it("keeps both public tool result runners assignable to the released SDK result", () => {
+  type Middleware = ReturnType<typeof createAgentToolResultMiddlewareRunner>;
+  type Extensions = ReturnType<typeof createCodexAppServerToolResultExtensionRunner>;
+  expectTypeOf<
+    Awaited<ReturnType<Middleware["applyToolResultMiddleware"]>>
+  >().toExtend<OpenClawAgentToolResult>();
+  expectTypeOf<
+    Awaited<ReturnType<Extensions["applyToolResultExtensions"]>>
+  >().toExtend<OpenClawAgentToolResult>();
 });

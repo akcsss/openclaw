@@ -142,6 +142,35 @@ it("applies both bundled and installed middleware from the Gateway generation", 
   }
 });
 
+it("projects native audio at both public result boundaries without mutating the host result", async () => {
+  const event = toolResultEvent();
+  const audio = { type: "audio", data: "YWJj", mimeType: "audio/wav" };
+  Object.assign(event.result, { content: [audio], details: { result: { content: [audio] } } });
+  const middleware = createAgentToolResultMiddlewareRunner({ runtime: "codex" }, []);
+  const observed: unknown[] = [];
+  const extensions = createCodexAppServerToolResultExtensionRunner({}, [
+    (runtime) =>
+      runtime.on("tool_result", ({ result }) => {
+        observed.push(result);
+        return { result: event.result };
+      }),
+  ]);
+  const results = [
+    await middleware.applyToolResultMiddleware(event),
+    await extensions.applyToolResultExtensions(event),
+    ...observed,
+  ];
+  expect(results).toHaveLength(3);
+  for (const result of results) {
+    expect(result).toMatchObject({
+      content: [{ type: "text" }],
+      details: { result: { content: [{ type: "text" }] } },
+    });
+    expect(JSON.stringify(result)).not.toContain(audio.data);
+  }
+  expect(event.result.content[0]).toBe(audio);
+});
+
 it("preserves tool output when published Codex plugins omit factories", async () => {
   const runner = createCodexAppServerToolResultExtensionRunner({ sessionKey: "agent:main:test" });
   const event = toolResultEvent();

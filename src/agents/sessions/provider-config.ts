@@ -1,13 +1,10 @@
-import { PROVIDER_CONTEXT_HANDOFF } from "@openclaw/ai/provider-types";
 import type { ModelCatalogContextWindowOption } from "@openclaw/model-catalog-core/model-catalog-types";
-import {
-  standardStreamContext,
-  type Context,
-  type Api,
-  type AssistantMessageEventStreamContract,
-  type StandardContext,
-  type Model,
-  type SimpleStreamOptions,
+import type {
+  Api,
+  AssistantMessageEventStreamContract,
+  StandardContext,
+  Model,
+  SimpleStreamOptions,
 } from "../../llm/types.js";
 import type {
   OAuthProviderInterface,
@@ -27,20 +24,6 @@ interface ProviderConfigBase {
   ) => AssistantMessageEventStreamContract;
   headers?: Record<string, string>;
   authHeader?: boolean;
-}
-
-export function adaptProviderStream(stream: NonNullable<ProviderConfigInput["streamSimple"]>) {
-  return (model: Model, context: Context, options?: SimpleStreamOptions) => {
-    const standard = standardStreamContext(context);
-    const prepared =
-      standard === context
-        ? options
-        : {
-            [PROVIDER_CONTEXT_HANDOFF]: async () => context,
-            ...options,
-          };
-    return stream(model, standard, prepared);
-  };
 }
 
 interface ProviderModelConfig

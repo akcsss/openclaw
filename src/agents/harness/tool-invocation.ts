@@ -1,6 +1,7 @@
 import { isPromiseLike } from "@openclaw/normalization-core/promise-like";
 import { asNonArrayRecord, isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { AgentToolResult } from "../../../packages/agent-core/src/types.js";
+import type { AgentToolResultMiddlewareEvent } from "../../plugins/agent-tool-result-middleware-types.js";
 import { classifyAgentToolSource } from "../../plugins/tool-metadata.js";
 import { executeAgentToolGate } from "../agent-tool-availability.js";
 import {
@@ -18,7 +19,7 @@ import { formatToolExecutionErrorMessage } from "../tool-execution-error.js";
 import { resolveToolResultFailureKind } from "../tool-result-error.js";
 import { createAgentHarnessToolExecutionBoundaryRegistry } from "./tool-execution.js";
 import { resolveAgentHarnessToolResultPresentation } from "./tool-result-facts.js";
-import type { NativeToolResultMiddlewareEvent } from "./tool-result-middleware.js";
+import { applyProjectedToolResultMiddleware } from "./tool-result-middleware.js";
 
 export async function runAgentHarnessToolInvocation<TResult>(params: {
   tool?: AnyAgentTool;
@@ -39,7 +40,7 @@ export async function runAgentHarnessToolInvocation<TResult>(params: {
     execution: Omit<AgentHarnessToolExecution, "rawResultSnapshot" | "rawFailureKind">,
   ) => void;
   snapshotResult?: (result: AgentToolResult<unknown>) => unknown;
-  applyMiddleware: (event: NativeToolResultMiddlewareEvent) => Promise<AgentToolResult<unknown>>;
+  applyMiddleware: (event: AgentToolResultMiddlewareEvent) => Promise<AgentToolResult<unknown>>;
   resultBound?: {
     contextWindowTokens?: number;
     spill?: PrivateTempFileOptions | false;
@@ -124,16 +125,19 @@ export async function runAgentHarnessToolInvocation<TResult>(params: {
       rawFailureKind,
     };
     params.onExecutionResult?.(execution);
-    const middlewareResult = await params.applyMiddleware({
-      threadId: params.call.threadId,
-      turnId: params.call.turnId,
-      toolCallId: params.call.toolCallId,
-      toolName: params.call.toolName,
-      args: structuredClone(execution.executedArguments),
-      cwd: params.call.cwd,
-      isError: execution.rawIsError,
-      result: rawResult,
-    });
+    const middlewareResult = await applyProjectedToolResultMiddleware(
+      {
+        threadId: params.call.threadId,
+        turnId: params.call.turnId,
+        toolCallId: params.call.toolCallId,
+        toolName: params.call.toolName,
+        args: structuredClone(execution.executedArguments),
+        cwd: params.call.cwd,
+        isError: execution.rawIsError,
+        result: rawResult,
+      },
+      params.applyMiddleware,
+    );
     const result = await boundToolResult(
       middlewareResult,
       params.resultBound?.contextWindowTokens,

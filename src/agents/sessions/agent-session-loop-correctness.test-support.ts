@@ -13,7 +13,6 @@ import { AgentSession } from "./agent-session.js";
 import { AuthStorage } from "./auth-storage.js";
 import type { ExtensionEvent, ThinkingLevelSelectEvent } from "./extensions/types.js";
 import { ModelRegistry, type ProviderConfigInput } from "./model-registry.js";
-import { adaptProviderStream } from "./provider-config.js";
 import { createAgentSession, type CreateAgentSessionOptions } from "./sdk.js";
 import { SessionManager } from "./session-manager.js";
 import { SettingsManager } from "./settings-manager.js";
@@ -24,7 +23,7 @@ const hoistedStreamMocks = vi.hoisted(() => ({
 }));
 export const streamMocks = {
   ...hoistedStreamMocks,
-  streamFn: adaptProviderStream(hoistedStreamMocks.streamSimple),
+  streamFn: hoistedStreamMocks.streamSimple,
 };
 
 export const testModel = makeProviderModelFixture({

@@ -705,7 +705,7 @@ export {
   runAgentHarnessBeforeCompactionHook,
 } from "../agents/harness/prompt-compaction-hook-helpers.js";
 export { createCodexAppServerToolResultExtensionRunner } from "../agents/harness/codex-app-server-extensions.js";
-export { createAgentToolResultMiddlewareRunner } from "../agents/harness/tool-result-middleware.js";
+export { createStandardAgentToolResultMiddlewareRunner as createAgentToolResultMiddlewareRunner } from "../agents/harness/tool-result-middleware.js";
 export {
   assertContextEngineHostSupport,
   CODEX_APP_SERVER_CONTEXT_ENGINE_HOST,

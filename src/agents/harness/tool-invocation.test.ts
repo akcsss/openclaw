@@ -213,6 +213,19 @@ it.each([
   },
 );
 
+it("keeps audio for the host only when middleware preserves the projected result", async () => {
+  const audio = { type: "audio", data: "YWJj", mimeType: "audio/wav" } as const;
+  const raw = { content: [audio], details: {} };
+  const preserved = await invokeTool(raw, {}, async ({ result }) => {
+    expect(result.content).toMatchObject([{ type: "text" }]);
+    expect(JSON.stringify(result)).not.toContain(audio.data);
+    return result;
+  });
+  expect(preserved.result.content).toEqual([audio]);
+  const edited = await invokeTool(raw, {}, async () => textToolResult("replacement", {}));
+  expect(edited.result.content).toEqual([{ type: "text", text: "replacement" }]);
+});
+
 it("snapshots executed arguments before result middleware can mutate them", async () => {
   const result = textToolResult("added", { id: "job-1" });
   const execution = await invokeTool(

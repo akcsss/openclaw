@@ -9,7 +9,6 @@ import {
 } from "../sessions/agent-session-loop-correctness.test-support.js";
 import { checkpointText } from "../sessions/compaction/checkpoint.test-support.js";
 import type { ProviderConfigInput } from "../sessions/model-registry.js";
-import { adaptProviderStream } from "../sessions/provider-config.js";
 import type { loadCompactHooksHarness } from "./compact.hooks.harness.js";
 
 type FixtureDependencies = {
@@ -125,6 +124,7 @@ export async function createDelegateCompactionFixture(
   );
   const authStorage = sessions.AuthStorage.inMemory();
   authStorage.setRuntimeApiKey(model.provider, "test-api-key");
+  const { getModelRegistryRuntime } = await import("../sessions/model-registry-runtime.js");
   const modelRegistry = sessions.ModelRegistry.inMemory(authStorage);
   modelRegistry.registerProvider(model.provider, { api: model.api, streamSimple: stream });
   resolveModelMock.mockImplementation((provider = model.provider, modelId = model.id) => ({
@@ -135,7 +135,7 @@ export async function createDelegateCompactionFixture(
     modelRegistry,
   }));
   vi.mocked(streamResolution.resolveEmbeddedAgentStream).mockReturnValue({
-    streamFn: adaptProviderStream(stream),
+    streamFn: getModelRegistryRuntime(modelRegistry).llmRuntime.streamSimple,
     strategy: "session-custom",
   });
   applyExtraParamsToAgentMock.mockReturnValue({ effectiveExtraParams: {} });
