@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { createAssistantMessageEventStream } from "openclaw/plugin-sdk/llm";
 import { afterEach, describe, expect, it } from "vitest";
 import { upsertSessionEntryCore } from "../config/sessions/session-accessor.js";
@@ -127,7 +128,10 @@ async function dispatch(
       persistToolResultProjections: async () => {},
       promptActiveSession: async () => {
         const context = await agent.transformContext!(messages, new AbortController().signal);
-        await agent.streamFn(model, { messages: await agent.convertToLlm(context) });
+        await agent.streamFn(
+          model,
+          standardStreamContext({ messages: await agent.convertToLlm(context) }),
+        );
       },
     });
     return sent;

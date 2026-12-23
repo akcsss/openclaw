@@ -6,6 +6,7 @@ import type {
   RuntimeContextMessage,
   UserMessage,
 } from "@openclaw/llm-core";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { assert, describe, expect, it } from "vitest";
 import { projectSystemUpdateMessage } from "../../../src/agents/embedded-agent-runner/run/runtime-context-prompt.js";
 import { transformTransportMessages } from "../../../src/agents/transport-message-transform.js";
@@ -172,7 +173,12 @@ describe("Anthropic runtime-context cache lifecycle", () => {
             user("Continue", 4),
           ]);
           for (const implementation of ["provider", "transport"] as const) {
-            const { payload } = await captureMessages(implementation, model, messages, { apiKey });
+            const { payload } = await captureMessages(
+              implementation,
+              model,
+              standardStreamContext({ messages }).messages,
+              { apiKey },
+            );
             expect((payload.messages as unknown[])[1]).toEqual(wireUser(framed));
             expect(JSON.stringify(payload.messages)).toContain('"signature":"saved-signature"');
           }

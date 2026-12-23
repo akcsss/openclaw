@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createOpenAIResponsesTransportStreamFn } from "@openclaw/ai/transports";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { Type } from "typebox";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WebSocketServer } from "ws";
@@ -275,7 +276,7 @@ it.each(["HTTP", "WebSocket", "terminated"])("finalizes after %s failure", async
           model,
           {
             systemPrompt: prepared.prompt,
-            messages: toLlmMessages(messages),
+            messages: standardStreamContext({ messages: toLlmMessages(messages) }).messages,
             tools: prepared.disableTools ? [] : [tool],
           },
           { apiKey, signal: prepared.abortSignal, promptCacheKey: prepared.promptCacheKey },

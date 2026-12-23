@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createAssistantMessageEventStream } from "@openclaw/llm-core";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { MAX_AUDIO_BYTES, MAX_VIDEO_BYTES } from "@openclaw/media-core/constants";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -15,6 +16,9 @@ import { attachRuntimePromptMediaFacts, type MediaFact } from "../../../media/me
 import { captureEnv, setTestEnvValue } from "../../../test-utils/env.js";
 import type { StreamFn } from "../../runtime/index.js";
 import type { SandboxFsBridge } from "../../sandbox/fs-bridge.js";
+import { makeAssistantMessageFixture } from "../../test-helpers/assistant-message-fixtures.js";
+import { makeProviderModelFixture } from "../../test-helpers/provider-model-fixture.js";
+import { sanitizeReplayToolCallIdsForStream } from "./attempt-tool-call-replay-sanitization.js";
 import { hydratePromptMediaMessages, materializeProviderContext } from "./images.js";
 import { wrapStreamFnWithMessageTransform } from "./message-transform-stream-wrapper.js";
 
@@ -428,30 +432,26 @@ describe("direct provider context handoff", () => {
   });
 });
 
+const readAudio = { type: "audio" as const, mimeType: "audio/wav", data: "UklGRgQAAABXQVZF" };
+const readResult = (toolCallId: string) => ({
+  role: "toolResult" as const,
+  toolCallId,
+  toolName: "read",
+  content: [text("Read audio"), readAudio],
+  isError: false,
+  timestamp: 2,
+});
+
 it("keeps tool recordings out of the legacy stream context and available in the provider handoff", async () => {
-  const audio = { type: "audio" as const, mimeType: "audio/wav", data: "UklGRgQAAABXQVZF" };
-  const result = {
-    role: "toolResult" as const,
-    toolCallId: "r",
-    toolName: "read",
-    content: [text("Read audio"), audio],
-    isError: false,
-    timestamp: 2,
-  };
+  const result = readResult("r");
   const context = { messages: [result] };
   const stream = vi.fn<StreamFn>(() => createAssistantMessageEventStream());
-  const model: Parameters<StreamFn>[0] = {
+  const model = makeProviderModelFixture({
     id: "demo",
     provider: "test",
     api: "openai-responses",
-    name: "demo",
-    input: ["text"],
     baseUrl: "https://example.invalid",
-    reasoning: false,
-    contextWindow: 8192,
-    maxTokens: 512,
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-  };
+  });
   const wrapped = wrapStreamFnWithMessageTransform(
     stream,
     (m) => m,
@@ -473,6 +473,64 @@ it("keeps tool recordings out of the legacy stream context and available in the 
   ]);
   expect((await resolveProviderContext(call[1], call[2])).messages[0]?.content).toEqual([
     text("Read audio"),
-    audio,
+    readAudio,
+  ]);
+});
+
+it("keeps the surviving read recording paired across strict Gemini replay", async () => {
+  const model = makeProviderModelFixture({
+    id: "gemini-2.5-flash",
+    api: "google-generative-ai",
+    provider: "google",
+    baseUrl: "https://example.invalid",
+  });
+  const id = "read_1798000000000_1";
+  const call = makeAssistantMessageFixture({
+    api: model.api,
+    provider: model.provider,
+    model: model.id,
+    stopReason: "toolUse",
+    errorMessage: undefined,
+    content: [{ type: "toolCall", id, name: "read", arguments: { path: "clip.wav" } }],
+  });
+  const orphan = { ...readResult("old"), content: [{ ...readAudio, data: "b2xk" }] };
+  const original = { messages: [orphan, call, readResult(id)] };
+  const stream = vi.fn<StreamFn>(() => createAssistantMessageEventStream());
+  const boundary = wrapStreamFnWithMessageTransform(
+    stream,
+    (messages) => messages,
+    (input) =>
+      materializeProviderContext({
+        ...input,
+        workspaceDir: "/workspace",
+        supportsNativeAudio: true,
+      }),
+  );
+  const prompt = wrapStreamFnWithMessageTransform(boundary, (messages) =>
+    sanitizeReplayToolCallIdsForStream({
+      messages,
+      mode: "strict",
+      repairToolUseResultPairing: true,
+    }),
+  );
+  await prompt(model, standardStreamContext(original), {
+    [PROVIDER_CONTEXT_HANDOFF]: async () => original,
+  });
+  const invocation = stream.mock.calls.at(0);
+  if (!invocation) {
+    throw new Error("Missing stream invocation");
+  }
+  const [, standard, options] = invocation;
+  expect(standard.messages[1]?.content).toEqual([
+    text("Read audio"),
+    text("(audio omitted: provider does not support audio input)"),
+  ]);
+  expect((await resolveProviderContext(standard, options)).messages).toMatchObject([
+    { role: "assistant", content: [{ id: "read17980000000001" }] },
+    {
+      role: "toolResult",
+      toolCallId: "read17980000000001",
+      content: [text("Read audio"), readAudio],
+    },
   ]);
 });

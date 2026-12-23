@@ -137,6 +137,36 @@ it.each(["clip.wav", "clip.bin"])("bounds oversized sandbox reads of %s", async 
   ]);
 });
 
+it("pages large mounted text by content without accepting oversized audio", async () => {
+  const { createSandboxFsBridge } = await import("./sandbox/fs-bridge.js");
+  const { createSandboxTestContext } = await import("./sandbox/test-fixtures.js");
+  const sandbox = createSandboxTestContext({
+    overrides: { workspaceDir: root, agentWorkspaceDir: root },
+  });
+  const bridge = createSandboxFsBridge({
+    sandbox: {
+      ...sandbox,
+      backend: {
+        runShellCommand: async ({ args }) => ({
+          code: 0,
+          stdout: Buffer.from(`${args?.[0]}\n`),
+          stderr: Buffer.alloc(0),
+        }),
+      },
+    },
+  });
+  const tool = createSandboxedReadTool({ root: "/workspace", bridge, modelHasAudio: true });
+  const file = join(root, "notes.bin");
+  await writeFile(file, "first line\nsecond line\n" + "x".repeat(MAX_AUDIO_BYTES));
+  const page = await tool.execute("page", { path: "/workspace/notes.bin", offset: 2, limit: 1 });
+  expect(page.content[0]).toMatchObject({ text: expect.stringContaining("second line") });
+  await writeFile(file, wav());
+  await truncate(file, MAX_AUDIO_BYTES + 1);
+  expect((await tool.execute("audio", { path: "/workspace/notes.bin" })).content).toEqual([
+    { type: "text", text: expect.stringContaining("Read a shorter clip") },
+  ]);
+});
+
 it("propagates unrelated sandbox range errors", async () => {
   await writeFile(join(root, "clip.wav"), wav());
   const bridge = createContainerWorkspaceSandboxFsBridge(root);

@@ -18,7 +18,7 @@ import { createProcessSessionFixture } from "../../bash-process-registry.test-he
 import { buildCurrentTurnInstructions } from "../../internal-runtime-context.js";
 import * as mediaTaskStatus from "../../media-generation-task-status.js";
 import type { AgentMessage } from "../../runtime/index.js";
-import { convertToLlm } from "../../sessions/messages.js";
+import { convertToStandardMessages as convertToLlm } from "../../sessions/messages.js";
 import { resetSubagentRegistryForTests } from "../../subagents/registry/subagent-registry.test-helpers.js";
 import { makeAgentAssistantMessage } from "../../test-helpers/agent-message-fixtures.js";
 import { createStubTool } from "../../test-helpers/agent-tool-stubs.js";

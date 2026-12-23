@@ -5,6 +5,7 @@ import {
   resolveWrappedOutputReservation,
 } from "@openclaw/ai/transports";
 import type { Model, ProviderReplayState, StreamFn } from "@openclaw/llm-core";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { expectDefined } from "@openclaw/normalization-core/expect";
 import { Type } from "typebox";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -508,7 +509,7 @@ async function fixture(
     return boundary(
       providerStream,
       activeModel,
-      { systemPrompt, messages, tools: session.agent.state.tools },
+      standardStreamContext({ systemPrompt, messages, tools: session.agent.state.tools }),
       streamOptions,
       contextTokens === undefined
         ? undefined

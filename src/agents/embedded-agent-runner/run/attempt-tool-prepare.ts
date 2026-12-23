@@ -41,7 +41,6 @@ import {
   isLocalModelLeanEnabled,
   resolveLocalModelLeanPreserveToolNames,
 } from "../../local-model-lean.js";
-import { resolveAttemptProviderInput } from "../../model-input.js";
 import { supportsModelTools } from "../../model-tool-support.js";
 import { resolveNativeWebSearchRoute } from "../../native-web-search.js";
 import { getPreparedModelRuntimePolicyConfigReader } from "../../prepared-model-runtime-auth.js";
@@ -70,6 +69,7 @@ import { getGatewayToolCallerIdentity } from "../../tools/gateway-caller-context
 import { captureAgentWorkspaceReadiness } from "../../workspace-readiness.js";
 import { log } from "../logger.js";
 import { createAttemptNestedToolActivityState } from "./attempt-nested-tool-activity.js";
+import { resolveEmbeddedAttemptInput } from "./attempt-provider-input.js";
 import type { EmbeddedAttemptSetup } from "./attempt-setup.js";
 import { createShellCallAdmission } from "./attempt-shell-call.js";
 import { resolveAttemptSpawnWorkspaceDir } from "./attempt-thread-helpers.js";
@@ -284,13 +284,7 @@ export async function prepareEmbeddedAttemptToolBase(params: {
         });
   const toolConfig = toolSearchRuntimeConfig && captureRuntimeConfig(toolSearchRuntimeConfig);
   const runSessionKey = attempt.sessionKey?.trim() || attempt.sessionId;
-  const runtime = attempt.preparedModelRuntime;
-  const modelHasAudio =
-    resolveAttemptProviderInput(
-      attempt.model,
-      attempt.config,
-      runtime?.capturedModelCatalog?.admitted ?? runtime?.modelCatalog,
-    )?.includes("audio") ?? false;
+  const modelHasAudio = resolveEmbeddedAttemptInput(attempt)?.includes("audio") ?? false;
   const buildConversationContext = () => ({
     ...toolRunContext,
     requireExplicitMessageTarget,

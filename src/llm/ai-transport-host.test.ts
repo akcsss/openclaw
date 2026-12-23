@@ -4,7 +4,11 @@ import { getAiTransportHost } from "../../packages/ai/src/host.js";
 import { convertMessages } from "../../packages/ai/src/openai-completions-messages.js";
 import { streamSimpleAnthropic } from "../../packages/ai/src/providers/anthropic.js";
 import { resolveOpenAICompletionsCompat } from "../../packages/ai/src/transports/openai-completions-compat.js";
-import type { Context, Model, ToolResultMessage } from "../../packages/ai/src/types.js";
+import type {
+  Context,
+  Model,
+  StandardToolResultMessage as ToolResultMessage,
+} from "../../packages/ai/src/types.js";
 import { projectProviderError } from "../../packages/ai/src/utils/provider-error.js";
 import {
   makeAgentAssistantMessage,

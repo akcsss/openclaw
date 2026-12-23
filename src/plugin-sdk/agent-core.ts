@@ -1,40 +1,18 @@
 import { resolveCompactionThreshold } from "@openclaw/ai/internal/shared";
-import {
-  Agent as CoreAgent,
-  type AgentOptions as CoreAgentOptions,
-} from "../../packages/agent-core/src/agent.js";
-import type { CompactionSettings } from "../../packages/agent-core/src/index.js";
-import type { AgentCoreRuntimeDeps } from "../../packages/agent-core/src/runtime-deps.js";
-import type { CompleteSimpleFn, StreamFn } from "../../packages/llm-core/src/index.js";
-import { isSqliteTranscriptMutationConflict } from "../config/sessions/session-mutation-conflict-error.js";
-import { isLocalStorageOutcomeError } from "../infra/sqlite-error-diagnostics.js";
-import { runPluginStreamConsumer } from "../plugins/plugin-instance-scope.js";
+import type {
+  AgentOptions as CoreAgentOptions,
+  AgentState as CoreAgentState,
+  StandardAgentTool,
+  CompactionSettings,
+} from "../../packages/agent-core/src/index.js";
 import { PluginCapabilityRemovedError } from "../plugins/removed-capability-error.js";
-import { completeSimple, streamSimple } from "./llm.js";
+import { Agent as RuntimeAgent } from "./agent-core.runtime.js";
 
-export const openClawAgentCoreRuntime = {
-  isLocalError: (error: unknown) => {
-    if (isLocalStorageOutcomeError(error)) {
-      return true;
-    }
-    try {
-      return isSqliteTranscriptMutationConflict(error);
-    } catch {
-      return false;
-    }
-  },
-  runStream: runPluginStreamConsumer,
-  completeSimple: ((model, context, options) =>
-    completeSimple(model, context, options)) satisfies CompleteSimpleFn,
-  streamSimple: ((model, context, options) =>
-    streamSimple(model, context, options)) satisfies StreamFn,
-} satisfies AgentCoreRuntimeDeps;
-
-export class Agent extends CoreAgent {
-  constructor(options: CoreAgentOptions = {}) {
-    super({ runtime: openClawAgentCoreRuntime, ...options });
-  }
-}
+export { openClawAgentCoreRuntime } from "./agent-core.runtime.js";
+export type { StreamFn } from "../llm/types.js";
+export type AgentState = CoreAgentState<StandardAgentTool>;
+export type AgentOptions = CoreAgentOptions<StandardAgentTool>;
+export class Agent extends RuntimeAgent<StandardAgentTool> {}
 
 export { runAgentLoop } from "../../packages/agent-core/src/index.js";
 export { streamProxy } from "../agents/runtime/proxy.js";
@@ -100,8 +78,6 @@ export type {
   AgentEvent,
   AgentMessage,
   AfterToolCallContext,
-  AgentOptions,
-  AgentState,
   AgentToolProgress,
   BashExecutionMessage,
   BranchPreparation,
@@ -115,7 +91,6 @@ export type {
   FileOperations,
   Result,
   SessionTreeEntry,
-  StreamFn,
   ThinkingLevel,
   ToolExecutionMode,
 } from "../../packages/agent-core/src/index.js";

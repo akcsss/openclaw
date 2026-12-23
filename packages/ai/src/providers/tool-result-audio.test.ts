@@ -11,10 +11,15 @@ import {
 import { buildAnthropicRequest } from "../transports/anthropic-messages.js";
 import { resolveOpenAICompletionsCompat } from "../transports/openai-completions-compat.js";
 import { convertProviderResponsesMessages } from "../transports/openai-responses-replay-messages-internal.js";
-import type { Context, Model } from "../types.js";
+import type { NativeContext, Model } from "../types.js";
 import { buildGoogleInteractionsParams } from "./google-interactions-request.js";
 import { projectGoogleMessages } from "./google-messages.js";
 import { createGoogleGenerateContentStreams } from "./google-provider-stream.js";
+import {
+  captureGoogleAudioSlots,
+  fitGoogleAudioHistory,
+  GOOGLE_REQUEST_BYTES_EXCLUSIVE,
+} from "./google-request-body.js";
 import { buildGoogleGenerateContentParams } from "./google-shared.js";
 import { makeProviderModel } from "./provider-model.test-support.js";
 import { projectToolAudio, splitToolAudio } from "./tool-result-audio.js";
@@ -25,7 +30,7 @@ const mp3: AudioContent = { type: "audio", mimeType: "audio/mpeg", data: "SUQzBA
 const labels = ["Audio from tool result #1 (listen):", "Audio from tool result #2 (listen):"];
 const wireWav = { type: "input_audio", input_audio: { format: "wav", data: wav.data } };
 const wireMp3 = { type: "input_audio", input_audio: { format: "mp3", data: mp3.data } };
-function context(model: Model): Context {
+function context(model: Model): NativeContext {
   const calls = ["call_one", "call_two"].map((id) => ({
     type: "toolCall" as const,
     id,
@@ -240,6 +245,25 @@ it("bounds repeated tool recording bytes newest first without mutating replay or
       turn.content.filter((block) => block.type === "audio").length,
   ).toBe(5);
   expect(messages[1]?.content[0]).toBe(recording);
+});
+
+it("trims shifted Google history but not audio changed in place by a hook", () => {
+  const audio = (data: string) => ({ inlineData: { mimeType: wav.mimeType, data } });
+  const changed = audio(wav.data);
+  const history = audio("A".repeat(256));
+  const historicalAudio = new WeakSet<object>([changed, history]);
+  const parts: unknown[] = [changed, history];
+  const request = { contents: [{ role: "user", parts }] };
+  const restore = captureGoogleAudioSlots(request, historicalAudio, new WeakSet());
+  changed.inlineData.data = "B".repeat(256);
+  parts.unshift({ text: "inserted" });
+  restore(request);
+  fitGoogleAudioHistory(request, GOOGLE_REQUEST_BYTES_EXCLUSIVE, historicalAudio);
+  expect(parts).toEqual([
+    { text: "inserted" },
+    audio("B".repeat(256)),
+    { text: "(audio omitted: recording history limit reached)" },
+  ]);
 });
 
 it("fits the direct Gemini SDK request after a cloning hook while preserving current human audio", async () => {

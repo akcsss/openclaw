@@ -1,4 +1,4 @@
-import type { Context, Model } from "@openclaw/llm-core";
+import type { NativeContext as Context, Model } from "@openclaw/llm-core";
 import { resolveOpenAIThinkingApi } from "@openclaw/model-catalog-core/model-catalog-types";
 import type { ResponseInput, ResponseInputItem } from "openai/resources/responses/responses.js";
 import { getAiTransportHost } from "../host.js";

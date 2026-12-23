@@ -19,7 +19,7 @@ import {
   isStoppedRunToolResultText,
   SYNTHETIC_MISSING_TOOL_RESULT_DETAIL_KEY,
 } from "../../packages/agent-core/src/harness/session/tool-result-pairing.js";
-import type { Context } from "../llm/types.js";
+import type { NativeContext as Context } from "../llm/types.js";
 import { sanitizeToolUseResultPairing } from "./session-transcript-repair.js";
 
 const SYNTHETIC_TOOL_RESULT_APIS = new Set<string>([

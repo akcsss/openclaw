@@ -418,3 +418,56 @@ it("preserves one logical Knowledge call across dispatch redelivery and reused p
   expect(deliveries[1]!.key).toBe(deliveries[0]!.key);
   expect(deliveries[2]!.key).not.toBe(deliveries[0]!.key);
 });
+
+it.each([true, false])(
+  "prepares read for the selected subscription's audio capability (%s)",
+  async (audio) => {
+    const { createModelGenerationFixture } =
+      await import("../model.generation-scope.test-support.js");
+    const { preparedModelRuntime } = createModelGenerationFixture({
+      config: {},
+      agentDir: state.agentDir(),
+      workspaceDir: state.workspaceDir,
+      label: "read-audio",
+      withRegistry: false,
+    });
+    const route = {
+      api: "openai-chatgpt-responses" as const,
+      baseUrl: "https://chatgpt.com/backend-api/codex",
+    };
+    const provider = "openai";
+    const id = "test-model";
+    const entry = {
+      provider,
+      id,
+      name: id,
+      ...route,
+      input: audio ? ["text" as const] : ["text" as const, "audio" as const],
+    };
+    const profileId = "openai:selected";
+    await using fixture = await createFixture({
+      provider,
+      model: makeProviderModelFixture({ id, provider, ...route }),
+      authProfileId: profileId,
+      preparedModelRuntime: {
+        ...preparedModelRuntime,
+        modelCatalog: {
+          entries: [entry],
+          routeVariants: [entry],
+          providerOutcomes: [
+            {
+              provider,
+              profileId,
+              status: "ready",
+              modelAudioInput: { ...route, byModel: { [id]: audio } },
+            },
+          ],
+        },
+      },
+    });
+    expect(codingTools.mock.calls.at(-1)?.[0]).toMatchObject({
+      modelAuthProfileId: fixture.attempt.authProfileId,
+      modelHasAudio: audio,
+    });
+  },
+);

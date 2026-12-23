@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { resolveProviderContext } from "@openclaw/ai/provider-types";
 import type { Message } from "@openclaw/llm-core/types";
 import { expectDefined } from "@openclaw/normalization-core";
-import { Agent, type AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { createAssistantMessageEventStream } from "openclaw/plugin-sdk/llm";
 import { Type } from "typebox";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -18,6 +17,7 @@ import {
 } from "../../plugins/memory-state.test-fixtures.js";
 import { expectCollected, expectLiveObjects } from "../../test-utils/retention.js";
 import { createTurnBoundary } from "../harness/context-engine-turn.test-support.js";
+import { Agent, type AgentMessage } from "../runtime/index.js";
 import { sanitizeToolUseResultPairing } from "../session-transcript-repair.js";
 import { estimateMessageTokenPressure } from "../sessions/context-token-pressure.js";
 import { convertToLlm } from "../sessions/messages.js";

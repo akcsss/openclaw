@@ -1,5 +1,6 @@
 import path from "node:path";
 import { streamOpenAIResponses } from "@openclaw/ai/internal/openai";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { Type } from "typebox";
 import { afterEach, expect, it, vi } from "vitest";
 import { transformMessages } from "../../packages/ai/src/transcript-transform.js";
@@ -407,7 +408,7 @@ it.each(["tool", "stream"])(
       let input: unknown[] | undefined;
       const stream = streamOpenAIResponses(
         { ...testModel, api: "openai-responses" },
-        { systemPrompt: "Stable synthetic prompt", messages },
+        standardStreamContext({ systemPrompt: "Stable synthetic prompt", messages }),
         {
           apiKey: "synthetic-unused-key",
           onPayload(payload) {

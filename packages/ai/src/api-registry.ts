@@ -1,11 +1,19 @@
 import type {
   Api,
   Model,
+  NativeContext,
   SimpleStreamOptions,
   StreamFunction,
   StreamOptions,
 } from "@openclaw/llm-core";
+import { standardStreamContext } from "@openclaw/llm-core/types";
+import { PROVIDER_CONTEXT_HANDOFF } from "./provider-types.js";
 
+type RegisteredStream<TOptions extends StreamOptions> = (
+  model: Model,
+  context: NativeContext,
+  options?: TOptions,
+) => ReturnType<StreamFunction>;
 export type ApiStreamFunction = StreamFunction;
 
 export type ApiStreamSimpleFunction = StreamFunction<Api, SimpleStreamOptions>;
@@ -21,19 +29,24 @@ export interface ApiProvider<
 
 export interface RegisteredApiProvider {
   api: Api;
-  stream: ApiStreamFunction;
-  streamSimple: ApiStreamSimpleFunction;
+  stream: RegisteredStream<StreamOptions>;
+  streamSimple: RegisteredStream<SimpleStreamOptions>;
 }
 
 function wrapStream<TApi extends Api, TOptions extends StreamOptions>(
   api: TApi,
   stream: StreamFunction<TApi, TOptions>,
-): ApiStreamFunction {
+): RegisteredStream<StreamOptions> {
   return (model, context, options) => {
     if (model.api !== api) {
       throw new Error(`Mismatched api: ${model.api} expected ${api}`);
     }
-    return stream(model as Model<TApi>, context, options as TOptions);
+    const standard = standardStreamContext(context);
+    const prepared =
+      standard === context
+        ? options
+        : { [PROVIDER_CONTEXT_HANDOFF]: async () => context, ...options };
+    return stream(model as Model<TApi>, standard, prepared as TOptions);
   };
 }
 

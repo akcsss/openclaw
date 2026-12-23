@@ -16,7 +16,7 @@ import { routes, fixture, rawStream } from "./clawrouter-opencode-session.test-s
 import { makeInMemorySessionManager } from "./embedded-agent-runner.sanitize-session-history.test-harness.js";
 import { sanitizeSessionHistory } from "./embedded-agent-runner/replay-history.js";
 import type { AgentMessage } from "./runtime/index.js";
-import { convertToLlm } from "./sessions/messages.js";
+import { convertToStandardMessages as convertToLlm } from "./sessions/messages.js";
 import { completionContext } from "./simple-completion.test-support.js";
 import "./ai-transport-runtime-host.js";
 import { resolveTranscriptPolicy } from "./transcript-policy.js";

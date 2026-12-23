@@ -1,6 +1,6 @@
 import { classifyAttachmentBytes } from "@openclaw/media-core/attachment-classify";
 
-function hasTextHeader(buffer: Buffer): boolean {
+export function hasTextHeader(buffer: Buffer): boolean {
   try {
     const text = new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, 4096), {
       stream: true,

@@ -1,7 +1,7 @@
 import { prepareSystemPrompt, providerToolResultObserver } from "@openclaw/ai/internal/shared";
 import type {
   ImageContent,
-  Message,
+  NativeMessage as Message,
   Model,
   PreparedSystemPrompt,
   SimpleStreamOptions,
@@ -64,8 +64,8 @@ const DEFAULT_MODEL = {
   maxTokens: 0,
 } satisfies Model;
 
-type MutableAgentState = Omit<
-  AgentState,
+type MutableAgentState<TTool extends AgentTool> = Omit<
+  AgentState<TTool>,
   "isStreaming" | "streamingMessage" | "pendingToolCalls" | "errorMessage"
 > & {
   isStreaming: boolean;
@@ -74,10 +74,13 @@ type MutableAgentState = Omit<
   errorMessage?: string;
 };
 
-export interface AgentOptions {
+export interface AgentOptions<TTool extends AgentTool = AgentTool> {
   repetitionGuard?: AgentLoopConfig["repetitionGuard"];
   initialState?: Partial<
-    Omit<AgentState, "pendingToolCalls" | "isStreaming" | "streamingMessage" | "errorMessage">
+    Omit<
+      AgentState<TTool>,
+      "pendingToolCalls" | "isStreaming" | "streamingMessage" | "errorMessage"
+    >
   >;
   convertToLlm?: AgentLoopConfig["convertToLlm"];
   transformContext?: NonNullable<AgentLoopConfig["transformContext"]>;
@@ -106,8 +109,8 @@ export interface AgentOptions {
   toolExecution?: ToolExecutionMode;
 }
 
-export class Agent {
-  private mutableState: MutableAgentState;
+export class Agent<TTool extends AgentTool = AgentTool> {
+  private mutableState: MutableAgentState<TTool>;
   private preparedSystemPrompt?: PreparedSystemPrompt;
   private readonly listeners = new Set<
     (event: AgentEvent, signal: AbortSignal) => Promise<void> | void
@@ -142,7 +145,7 @@ export class Agent {
   public maxRetryDelayMs?: number;
   public toolExecution: ToolExecutionMode;
 
-  constructor(options: AgentOptions = {}) {
+  constructor(options: AgentOptions<NoInfer<TTool>> = {}) {
     const initialState = options.initialState;
     let tools = initialState?.tools?.slice() ?? [];
     let messages = initialState?.messages?.slice() ?? [];
@@ -154,7 +157,7 @@ export class Agent {
       get tools() {
         return tools;
       },
-      set tools(nextTools: AgentTool[]) {
+      set tools(nextTools: TTool[]) {
         tools = nextTools.slice();
       },
       get messages() {
@@ -207,7 +210,7 @@ export class Agent {
     return () => this.listeners.delete(listener);
   }
 
-  get state(): AgentState {
+  get state(): AgentState<TTool> {
     return this.mutableState;
   }
 

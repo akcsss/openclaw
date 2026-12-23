@@ -11,7 +11,7 @@ import type {
 } from "./provider-types.js";
 import { toolAudioNotice } from "./providers/tool-result-text.js";
 import { transformMessages } from "./transcript-transform.js";
-import type { Message, Model as CanonicalModel } from "./types.js";
+import type { NativeMessage as Message, Model as CanonicalModel } from "./types.js";
 
 export const AUDIO_OMISSION = "(audio omitted: provider does not support audio input)";
 const omissions = {

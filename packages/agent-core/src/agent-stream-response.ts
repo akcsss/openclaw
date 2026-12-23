@@ -11,7 +11,7 @@ import {
 import type {
   AssistantMessage,
   AssistantMessageEvent,
-  Context,
+  NativeContext,
   ToolResultMessage,
 } from "@openclaw/llm-core";
 import { standardStreamContext } from "@openclaw/llm-core/types";
@@ -200,7 +200,7 @@ export async function streamAgentResponse(
     context.systemPrompt,
     context.preparedSystemPrompt,
   );
-  const llmContext: Context = {
+  const llmContext: NativeContext = {
     systemPrompt: context.systemPrompt,
     preparedSystemPrompt: context.preparedSystemPrompt,
     messages: llmMessages,

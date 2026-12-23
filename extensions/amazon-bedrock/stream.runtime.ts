@@ -1100,4 +1100,7 @@ function decodeBedrockBase64(data: string, errorMessage: string): Uint8Array {
 }
 
 type Context = Parameters<StreamFn>[1];
-type ToolResultMessage = Extract<Context["messages"][number], { role: "toolResult" }>;
+type ToolResultMessage = Extract<
+  import("openclaw/plugin-sdk/llm").ProviderContext["messages"][number],
+  { role: "toolResult" }
+>;

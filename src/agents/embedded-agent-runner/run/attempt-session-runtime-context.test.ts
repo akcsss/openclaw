@@ -1,3 +1,4 @@
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { expect, it, vi } from "vitest";
 import {
   captureAnthropicRequest,
@@ -66,7 +67,7 @@ it.each([3, 4] as const)(
     const { payload } = await captureAnthropicRequest("transport", {
       model: { id: "claude-opus-5" },
       cacheRetention: "none",
-      context: { systemPrompt: "Be exact.", messages: converted },
+      context: standardStreamContext({ systemPrompt: "Be exact.", messages: converted }),
     });
     const serialized = JSON.stringify(payload.messages);
 

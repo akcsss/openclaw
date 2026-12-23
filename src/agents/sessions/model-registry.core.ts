@@ -72,7 +72,7 @@ import {
   type RegistryProviderSources,
   type ResolvedRequestAuth,
 } from "./model-registry-sources.js";
-import { adaptProviderStream, type ProviderConfigInput } from "./provider-config.js";
+import type { ProviderConfigInput } from "./provider-config.js";
 
 export type { ProviderConfigInput } from "./provider-config.js";
 export type { ResolvedRequestAuth } from "./model-registry-sources.js";
@@ -777,7 +777,7 @@ export class ModelRegistry {
     }
 
     if (config.streamSimple) {
-      const streamSimple = adaptProviderStream(config.streamSimple);
+      const streamSimple = config.streamSimple;
       getModelRegistryRuntime(this).apiRegistry.registerApiProvider(
         {
           api: config.api!,

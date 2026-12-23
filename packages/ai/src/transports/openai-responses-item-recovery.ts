@@ -1,4 +1,9 @@
-import type { AssistantHistoryMessage, AssistantMessage, Context, Model } from "@openclaw/llm-core";
+import type {
+  AssistantHistoryMessage,
+  AssistantMessage,
+  NativeContext as Context,
+  Model,
+} from "@openclaw/llm-core";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { BaseOpenAIStreamOptions } from "../provider-options.js";
 import { resolveFailedAssistantReplay } from "../replay-turn-classification.js";

@@ -1,4 +1,10 @@
-import type { Api, Context, Model, ModelRequestHeaders, StreamFn } from "@openclaw/llm-core";
+import type {
+  Api,
+  NativeContext as Context,
+  Model,
+  ModelRequestHeaders,
+  StreamFn,
+} from "@openclaw/llm-core";
 import type { ApiRegistry } from "./api-registry.js";
 import { transformMessages } from "./transcript-transform.js";
 

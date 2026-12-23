@@ -1,3 +1,4 @@
+import { PROVIDER_CONTEXT_HANDOFF, type ProviderStreamOptions } from "@openclaw/ai/provider-types";
 import { withProviderAcceptanceObserver } from "@openclaw/ai/transports";
 import type { StreamFn } from "openclaw/plugin-sdk/agent-core";
 import { captureSessionModelContextView } from "../../../config/sessions/session-model-context-view.js";
@@ -20,7 +21,10 @@ import type { Agent, AgentMessage } from "../../runtime/index.js";
 import type { NextUserMessagePersistence } from "../../session-tool-result-guard.js";
 import { buildSessionsYieldContextMessage } from "../../sessions-yield-context.js";
 import { agentSessionQueuePromptContext } from "../../sessions/agent-session-prompting.js";
-import type { FixedRequestTokenPressure } from "../../sessions/context-token-pressure.js";
+import {
+  prepareProjectedAudioPressure,
+  type FixedRequestTokenPressure,
+} from "../../sessions/context-token-pressure.js";
 import type { AgentSession } from "../../sessions/index.js";
 import { withSessionManagerWrite } from "../../sessions/session-manager-write-admission.js";
 import {
@@ -215,6 +219,32 @@ export async function submitEmbeddedAttemptPrompt(input: {
           assertRequestCurrent();
           const foregroundRequest = captureCurrentPromptForModel && !activeSession.isCompacting;
           const tokenPressureStartedAt = measure && foregroundRequest ? Date.now() : undefined;
+          const providerOptions: ProviderStreamOptions | undefined = options;
+          const handoffForPressure = providerOptions?.[PROVIDER_CONTEXT_HANDOFF];
+          if (
+            foregroundRequest &&
+            handoffForPressure &&
+            handoffForPressure.hasAudio?.() !== false
+          ) {
+            const native = await handoffForPressure();
+            assertRequestCurrent();
+            for (const [index, message] of native.messages.entries()) {
+              const projected = context.messages[index];
+              if (
+                message.role !== "toolResult" ||
+                projected?.role !== "toolResult" ||
+                message === projected
+              ) {
+                continue;
+              }
+              for (const [slot, part] of message.content.entries()) {
+                const block = projected.content[slot];
+                if (part.type === "audio" && block?.type === "text") {
+                  prepareProjectedAudioPressure(block, part);
+                }
+              }
+            }
+          }
           const fixedTokenPressure = foregroundRequest
             ? input.prepareRequestTokenPressure?.(context, model)
             : undefined;

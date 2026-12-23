@@ -56,6 +56,7 @@ import { stripSystemPromptCacheBoundary } from "../utils/system-prompt-cache-bou
 import { resolveOpenAICacheSplit } from "./openai-cache-split.js";
 import { mapOpenAIStopReason } from "./openai-stop-reason.js";
 import { buildBaseOptions, clampMaxTokensToModel } from "./simple-options.js";
+import { projectToolAudio } from "./tool-result-audio.js";
 import {
   describeToolResultMediaPlaceholder,
   extractToolResultText,
@@ -125,7 +126,8 @@ export const streamMistral: StreamFunction<"mistral-conversations", MistralOptio
       const input = options?.[PROVIDER_MODEL_INPUT] ?? model.input;
       const requestModel: ProviderModel<"mistral-conversations"> =
         input === model.input ? model : { ...model, input };
-      const requestContext: ProviderContext = input.includes("audio")
+      const supportsAudio = input.includes("audio");
+      const requestContext: ProviderContext = supportsAudio
         ? await resolveProviderContext(context, options)
         : context;
       const normalizeMistralToolCallId = createMistralToolCallIdNormalizer();
@@ -139,9 +141,9 @@ export const streamMistral: StreamFunction<"mistral-conversations", MistralOptio
         model: model.id,
         stream: true,
         messages: toChatMessages(
-          transformedMessages,
+          projectToolAudio(transformedMessages, supportsAudio),
           requestModel.input.includes("image"),
-          requestModel.input.includes("audio"),
+          supportsAudio,
         ),
       };
       let convertedToolNames: Set<string> | undefined;

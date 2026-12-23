@@ -1,4 +1,5 @@
 import path from "node:path";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { expectDefined } from "@openclaw/normalization-core/expect";
 import { afterAll, expect, it, onTestFinished, vi } from "vitest";
 import { awaitGateBeforeSettlement, createDeferred } from "../../../test/helpers/promise.js";
@@ -289,7 +290,9 @@ it.each([
             testModel,
             {
               systemPrompt: session.agent.state.systemPrompt,
-              messages: await session.agent.convertToLlm(session.messages),
+              messages: standardStreamContext({
+                messages: await session.agent.convertToLlm(session.messages),
+              }).messages,
               tools: session.agent.state.tools,
             },
             {},

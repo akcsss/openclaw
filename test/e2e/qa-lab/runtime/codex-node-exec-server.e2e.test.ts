@@ -499,6 +499,14 @@ describe("Codex paired-device exec-server carrier", () => {
             NODE_ENV: "ordinary-node-process-value",
           },
           mutateConfig: (config) => {
+            const plugins = (config.plugins ??= {});
+            const entries = (plugins.entries ??= {});
+            const codex = (entries.codex ??= { enabled: true });
+            const codexConfig = (codex.config ??= {});
+            codexConfig.appServer = {
+              ...(isRecord(codexConfig.appServer) ? codexConfig.appServer : {}),
+              sandbox: "danger-full-access",
+            };
             const gatewayConfig = (config.gateway ??= {});
             const nodes = (gatewayConfig.nodes ??= {});
             nodes.commands = { allow: [COMMAND] };

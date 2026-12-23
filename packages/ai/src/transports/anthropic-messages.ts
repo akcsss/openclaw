@@ -8,7 +8,7 @@ import type {
 } from "@anthropic-ai/sdk/resources/messages.js";
 import {
   supportsClaudeInHistorySystemMessages,
-  type Context,
+  type NativeContext as Context,
   type Model,
   type ToolResultMessage,
 } from "@openclaw/llm-core";

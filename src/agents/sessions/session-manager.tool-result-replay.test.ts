@@ -1,4 +1,5 @@
 import { streamAnthropic } from "@openclaw/ai/internal/anthropic";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { expect, it } from "vitest";
 import type { Context, Message } from "../../llm/types.js";
 import type { AgentMessage } from "../runtime/index.js";
@@ -62,7 +63,7 @@ async function anthropicPayload(context: { messages: AgentMessage[] }) {
     contextWindow: 200_000,
   });
   let capturedPayload: unknown;
-  const stream = streamAnthropic(model, { messages } satisfies Context, {
+  const stream = streamAnthropic(model, standardStreamContext({ messages }) satisfies Context, {
     apiKey: "sk-ant-provider",
     onPayload: (payload) => {
       capturedPayload = payload;

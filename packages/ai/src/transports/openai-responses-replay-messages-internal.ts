@@ -3,7 +3,7 @@ import {
   runtimeContextContentToText,
   type Api,
   type AssistantHistoryMessage,
-  type Context,
+  type NativeContext as Context,
   type Model,
   type PreparedSystemPrompt,
 } from "@openclaw/llm-core";

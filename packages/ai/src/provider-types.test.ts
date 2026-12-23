@@ -3,6 +3,7 @@ import type {
   ImageContent,
   ImagesModel,
   Message,
+  NativeMessage,
   Model,
   TextContent,
   ToolResultMessage,
@@ -34,7 +35,7 @@ describe("provider call types", () => {
     expectTypeOf<ModelInputContent>().toEqualTypeOf<TextContent | MediaContent>();
     expectTypeOf<ProviderUserMessage["content"]>().toEqualTypeOf<string | ModelInputContent[]>();
     expectTypeOf<ProviderMessage>().toEqualTypeOf<
-      ProviderUserMessage | Exclude<Message, UserMessage>
+      ProviderUserMessage | Exclude<NativeMessage, UserMessage>
     >();
     expectTypeOf<ProviderContext["messages"][number]>().toEqualTypeOf<ProviderMessage>();
     expectTypeOf<ProviderModel["input"][number]>().toEqualTypeOf<

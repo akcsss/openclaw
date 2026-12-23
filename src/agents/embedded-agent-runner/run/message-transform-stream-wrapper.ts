@@ -3,7 +3,7 @@ import {
   type ProviderContext,
   type ProviderStreamOptions,
 } from "@openclaw/ai/provider-types";
-import { standardStreamContext, type Context } from "@openclaw/llm-core/types";
+import { standardStreamContext, type NativeContext as Context } from "@openclaw/llm-core/types";
 import type { StreamFn } from "openclaw/plugin-sdk/agent-core";
 import {
   readPersistedMediaFacts,
@@ -40,16 +40,20 @@ export function wrapStreamFnWithMessageTransform(
           }
         : context;
     const standard = standardStreamContext(nextContext);
-    if (!materializeProviderContext) {
+    const incoming = options?.[PROVIDER_CONTEXT_HANDOFF];
+    if (
+      !materializeProviderContext &&
+      standard === nextContext &&
+      (!incoming || nextContext === context)
+    ) {
       return streamFn(model, standard, options);
     }
-    const incoming = options?.[PROVIDER_CONTEXT_HANDOFF];
     let providerContext: Promise<ProviderContext> | undefined;
     const materialize = async () => {
       let source = nextContext;
       if (incoming) {
         const original = await incoming();
-        const results = new Map(
+        const recordings = new Map(
           original.messages.flatMap((message, index) => {
             const projected = messages[index];
             return message.role === "toolResult" &&
@@ -57,20 +61,23 @@ export function wrapStreamFnWithMessageTransform(
               projected.toolCallId === message.toolCallId &&
               Array.isArray(message.content) &&
               message.content.some((block) => block?.type === "audio")
-              ? [[projected, message] as const]
+              ? [[projected.content, message.content] as const]
               : [];
           }),
         );
-        if (results.size) {
+        if (recordings.size) {
           source = {
             ...nextContext,
-            messages: nextContext.messages.map((message) =>
-              message.role === "toolResult" ? (results.get(message) ?? message) : message,
-            ),
+            messages: nextContext.messages.map((message) => {
+              const content = message.role === "toolResult" && recordings.get(message.content);
+              return content ? { ...message, content } : message;
+            }),
           };
         }
       }
-      return materializeProviderContext({ context: source, signal: options?.signal });
+      return materializeProviderContext
+        ? materializeProviderContext({ context: source, signal: options?.signal })
+        : source;
     };
     const handoff = async (): Promise<ProviderContext> => {
       options?.signal?.throwIfAborted();

@@ -5,7 +5,7 @@ import type { ModelRef } from "../../agents/model-ref-shared.js";
 import { normalizeModelRef } from "../../agents/model-selection-normalize.js";
 import { makeZeroUsageSnapshot } from "../../agents/usage.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
-import type { Api, Message } from "../../llm/types.js";
+import type { Api, StandardMessage as Message } from "../../llm/types.js";
 import { getChildLogger } from "../../logging.js";
 import { AsyncWorkScope, captureAsyncWorkTracker } from "../../shared/async-work-scope.js";
 import { createDeferredCore } from "../../shared/deferred.js";

@@ -24,6 +24,7 @@ export function captureGoogleAudioSlots(
   toolAudio: WeakSet<object>,
 ) {
   const slots: {
+    original: object;
     turnIndex: number;
     partIndex: number;
     data: string;
@@ -45,18 +46,27 @@ export function captureGoogleAudioSlots(
       }
       const owner = toolAudio.has(part) ? toolAudio : historicalAudio;
       if (owner.delete(part)) {
-        slots.push({ turnIndex, partIndex, data, mimeType, owner });
+        slots.push({ original: part, turnIndex, partIndex, data, mimeType, owner });
       }
     }
   }
   return (replacement: GoogleGenerateContentRequest) => {
-    if (!Array.isArray(replacement.contents)) {
+    if (!slots.length || !Array.isArray(replacement.contents)) {
       return;
     }
-    for (const { turnIndex, partIndex, data, mimeType, owner } of slots) {
+    const retained = new Set<unknown>();
+    for (const turn of replacement.contents) {
+      if (isRecord(turn) && turn.role === "user" && Array.isArray(turn.parts)) {
+        for (const part of turn.parts) {
+          retained.add(part);
+        }
+      }
+    }
+    for (const { original, turnIndex, partIndex, data, mimeType, owner } of slots) {
       const turn: unknown = replacement.contents[turnIndex];
-      const part =
-        isRecord(turn) && turn.role === "user" && Array.isArray(turn.parts)
+      const part = retained.has(original)
+        ? original
+        : isRecord(turn) && turn.role === "user" && Array.isArray(turn.parts)
           ? turn.parts[partIndex]
           : undefined;
       if (

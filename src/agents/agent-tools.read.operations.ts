@@ -9,6 +9,7 @@ import {
 import { resolveContainerPathCandidate } from "./path-policy.js";
 import { resolveSandboxFileMutationQueueKey } from "./sandbox/file-mutation-identity.js";
 import type { SandboxFsBridge } from "./sandbox/fs-bridge.js";
+import { hasTextHeader } from "./sessions/tools/read-attachment.js";
 import { decodeReadTextBuffer } from "./sessions/tools/read-text-capture.js";
 
 type SandboxFileOperationsParams = {
@@ -39,11 +40,21 @@ export function createSandboxReadOperations(params: SandboxFileOperationsParams)
         hint === "application/octet-stream" ||
         /\.bin$/i.test(absolutePath);
       try {
-        return await params.bridge.readFile({
-          ...(bounded ? { maxBytes: MAX_AUDIO_BYTES } : {}),
+        const request = {
           filePath: absolutePath,
           cwd: params.root,
           signal: signal ?? params.abortSignal,
+        };
+        if (bounded && params.bridge.readFileWithContentLimit) {
+          return await params.bridge.readFileWithContentLimit({
+            ...request,
+            limitBytes: MAX_AUDIO_BYTES,
+            appliesTo: (prefix) => !hasTextHeader(prefix),
+          });
+        }
+        return await params.bridge.readFile({
+          ...request,
+          ...(bounded ? { maxBytes: MAX_AUDIO_BYTES } : {}),
         });
       } catch (error) {
         if (!bounded) {

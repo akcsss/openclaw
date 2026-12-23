@@ -10,7 +10,7 @@ import { streamMistral } from "../packages/ai/src/providers/mistral.js";
 import { wrapStreamFnWithModelRequestGate } from "../src/agents/embedded-agent-runner/model-request-hook.js";
 import { normalizeMessagesForLlmBoundary } from "../src/agents/embedded-agent-runner/run/attempt-llm-boundary.js";
 import type { StreamFn } from "../src/agents/runtime/index.js";
-import { convertToLlm } from "../src/agents/sessions/messages.js";
+import { convertToStandardMessages as convertToLlm } from "../src/agents/sessions/messages.js";
 import { makeProviderModelFixture } from "../src/agents/test-helpers/provider-model-fixture.js";
 import type { ModelRequestHooks } from "../src/plugins/hook-model.types.js";
 import {

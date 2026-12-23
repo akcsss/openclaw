@@ -11,13 +11,14 @@ import {
 } from "@openclaw/ai/provider-types";
 import type {
   AssistantMessage,
-  Message,
+  NativeMessage as Message,
   Model,
   SimpleStreamOptions,
   StreamFn,
   Tool,
 } from "@openclaw/llm-core";
 import { isProviderRefusalAssistantError } from "@openclaw/llm-core/diagnostics";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { estimateStringTokenPressure } from "@openclaw/normalization-core/cjk-chars";
 import { truncateUtf16Safe } from "@openclaw/normalization-core/utf16-slice";
 import type {
@@ -741,11 +742,11 @@ export function createColdCheckpointRequest(params: {
     const response = await consumeAgentCoreStream(
       params.streamFn(
         params.model,
-        {
+        standardStreamContext({
           systemPrompt: params.systemPrompt,
           messages: await params.convertToLlm([...messages, request]),
           ...(params.tools ? { tools: params.tools } : {}),
-        },
+        }),
         options,
       ),
       undefined,

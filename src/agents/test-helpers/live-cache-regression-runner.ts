@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import { normalizeLowercaseStringOrEmpty } from "@openclaw/normalization-core/string-coerce";
 import { Type } from "typebox";
-import type { AssistantMessage, Message, Tool } from "../../llm/types.js";
+import type { AssistantMessage, StandardMessage as Message, Tool } from "../../llm/types.js";
 import { extractEmbeddedAssistantText } from "../embedded-agent-utils.js";
 import {
   assertAgainstBaseline,

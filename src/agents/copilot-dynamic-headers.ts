@@ -1,5 +1,5 @@
 import { projectCopilotRequestFacts } from "@openclaw/ai/internal/shared";
-import type { Context } from "../llm/types.js";
+import type { NativeContext as Context } from "../llm/types.js";
 
 /** @deprecated GitHub Copilot provider-owned helper; do not use from third-party plugins. */
 export const COPILOT_EDITOR_VERSION = "vscode/1.107.0";

@@ -40,7 +40,7 @@ import { prepareParticipationTestRun } from "../../participation-ceiling.test-su
 import { buildAgentRuntimePlan } from "../../runtime-plan/build.js";
 import * as runtimePrompt from "../../runtime-prompt.js";
 import type { AgentTool } from "../../runtime/index.js";
-import { convertToLlm } from "../../sessions/messages.js";
+import { convertToStandardMessages as convertToLlm } from "../../sessions/messages.js";
 import { buildSubagentSpawnEnvelope } from "../../subagents/spawn/subagent-system-prompt.js";
 import { fakeTool } from "../../test-helpers/fake-tool.js";
 import { makeProviderModelFixture } from "../../test-helpers/provider-model-fixture.js";

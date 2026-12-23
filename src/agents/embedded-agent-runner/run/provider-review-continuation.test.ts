@@ -1,4 +1,5 @@
 import { zstdDecompressSync } from "node:zlib";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -264,25 +265,21 @@ describe("explicit direct Responses continuation", () => {
       };
       const messages = convertToLlm([...context.messages, carrier]);
       const before = JSON.stringify(messages);
-      const stream = await f.stream(
-        model,
-        { ...context, messages },
-        {
-          ...f.options,
-          onPayload: (payload: unknown) => {
-            assertResponsesPayload(payload);
-            return {
-              ...f.options.onPayload(payload),
-              input: payload.input.map((item: unknown) => {
-                if (!isRecord(item)) {
-                  throw new Error("Fixture expected a Responses input item");
-                }
-                return Object.assign({}, item);
-              }),
-            };
-          },
+      const stream = await f.stream(model, standardStreamContext({ ...context, messages }), {
+        ...f.options,
+        onPayload: (payload: unknown) => {
+          assertResponsesPayload(payload);
+          return {
+            ...f.options.onPayload(payload),
+            input: payload.input.map((item: unknown) => {
+              if (!isRecord(item)) {
+                throw new Error("Fixture expected a Responses input item");
+              }
+              return Object.assign({}, item);
+            }),
+          };
         },
-      );
+      });
       const result = await stream.result();
       expect(result.stopReason).toBe("stop");
       expect(f.requests).toHaveLength(1);

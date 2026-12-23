@@ -1,7 +1,7 @@
 import {
   hasRuntimeContextMarker,
   type AssistantMessage,
-  type Message,
+  type NativeMessage as Message,
 } from "@openclaw/llm-core/types";
 import { asOptionalRecord as asRecord } from "@openclaw/normalization-core/record-coerce";
 import { sliceUtf16Safe, truncateUtf16Safe } from "@openclaw/normalization-core/utf16-slice";

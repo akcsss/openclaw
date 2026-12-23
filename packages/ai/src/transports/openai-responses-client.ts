@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import type { AssistantMessage, Model, ModelRequestHeaders, StreamFn } from "@openclaw/llm-core";
+import type {
+  AssistantMessage,
+  Model,
+  ModelRequestHeaders,
+  NativeContext,
+  SimpleStreamOptions,
+  StreamFn,
+} from "@openclaw/llm-core";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import type OpenAI from "openai";
 import { getEnvApiKey } from "../env-api-keys.js";
 import { getAiTransportHost } from "../host.js";
@@ -119,6 +127,12 @@ type ResponsesStreamParams = Parameters<typeof createResponsesStreamWithRecovery
   requestOptions: ReturnType<typeof buildOpenAISdkRequestOptions>;
 };
 
+type ResponsesStream = (
+  model: Model,
+  context: NativeContext,
+  options?: SimpleStreamOptions,
+) => ReturnType<StreamFn>;
+
 function createResponsesTransportExecutor(config: {
   outputApi?: AssistantMessage["api"];
   firstEventTimeoutMs?: number;
@@ -139,8 +153,9 @@ function createResponsesTransportExecutor(config: {
     NonNullable<Parameters<typeof processResponsesStream>[4]>,
     "serviceTier" | "applyServiceTierPricing"
   >;
-}): StreamFn {
-  return (model, context, options) => {
+}): ResponsesStream {
+  return (model, nativeContext, options) => {
+    const context = standardStreamContext(nativeContext);
     const responsesOptions = options as OpenAIResponsesOptions | undefined;
     const { eventStream, stream } = createWritableTransportEventStream();
     void (async () => {
@@ -300,11 +315,11 @@ function createResponsesTransportExecutor(config: {
           }
           return params;
         };
-        let requestContext = context;
-        const handoff = resolveResponsesAudioHandoff(model.api, context, responsesOptions);
+        let requestContext = nativeContext;
+        const handoff = resolveResponsesAudioHandoff(model.api, nativeContext, responsesOptions);
         if (handoff) {
           const providerContext = await handoff;
-          if (providerContext !== context) {
+          if (providerContext !== nativeContext) {
             requestContext = {
               ...providerContext,
               messages: projectProviderMessages(providerContext.messages, {
@@ -681,7 +696,7 @@ function createResponsesTransportExecutor(config: {
   };
 }
 
-export function createOpenAIResponsesTransportStreamFn(): StreamFn {
+export function createOpenAIResponsesTransportStreamFn(): ResponsesStream {
   return createResponsesTransportExecutor({
     streamRequest: true,
     httpContinuation: true,
@@ -699,7 +714,7 @@ export function createOpenAIResponsesTransportStreamFn(): StreamFn {
   });
 }
 
-export function createAzureOpenAIResponsesTransportStreamFn(): StreamFn {
+export function createAzureOpenAIResponsesTransportStreamFn(): ResponsesStream {
   return createResponsesTransportExecutor({
     outputApi: "azure-openai-responses",
     firstEventTimeoutMs: AZURE_RESPONSES_FIRST_EVENT_TIMEOUT_MS,

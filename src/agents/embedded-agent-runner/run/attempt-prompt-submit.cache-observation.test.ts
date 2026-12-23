@@ -45,6 +45,55 @@ it("rechecks request authority after asynchronous observation before dispatch", 
   expect(provider).not.toHaveBeenCalled();
 });
 
+it("counts tool recordings for compaction without exposing sound to standard callbacks", async () => {
+  const { PROVIDER_CONTEXT_HANDOFF } = await import("@openclaw/ai/provider-types");
+  const { standardStreamContext } = await import("@openclaw/llm-core/types");
+  const { estimateMessageTokenPressure } = await import("../../sessions/context-token-pressure.js");
+  const { activeSession } = createSession();
+  const recording = {
+    type: "audio" as const,
+    mimeType: "audio/wav",
+    data: Buffer.alloc(960044).toString("base64"),
+  };
+  const result = {
+    role: "toolResult" as const,
+    toolName: "read",
+    toolCallId: "call-1",
+    content: [recording],
+    timestamp: 1,
+    isError: false,
+  };
+  const native = { messages: [result] };
+  const projected = standardStreamContext(native);
+  const pressure = estimateMessageTokenPressure(result);
+  let observed = 0;
+  activeSession.agent.streamFn = (model, context) => {
+    expect(context.messages[0]?.content).toEqual([
+      { type: "text", text: expect.stringContaining("audio omitted") },
+    ]);
+    return createAssistantResultStream(createAssistant(model, "Done."));
+  };
+  await submitEmbeddedAttemptPrompt({
+    ...createBaseInput(),
+    activeSession,
+    onModelRequest: async (_model, context) => {
+      const first = context.messages[0];
+      assert(first);
+      observed = estimateMessageTokenPressure(first);
+      return undefined;
+    },
+    promptActiveSession: async (_prompt, options) => {
+      options?.preflightResult?.(true);
+      const request = {
+        signal: new AbortController().signal,
+        [PROVIDER_CONTEXT_HANDOFF]: async () => native,
+      };
+      await activeSession.agent.streamFn(testModel, projected, request);
+    },
+  });
+  expect(observed).toBe(pressure);
+});
+
 it("observes canonical request prefixes before managed cache consumption and skips compaction", async () => {
   const { activeSession } = createSession();
   const observations = vi.fn<Parameters<typeof createPromptCacheRequestObserver>[1]>();

@@ -6,7 +6,13 @@ import {
   type ProviderModel,
 } from "../provider-types.js";
 import { createAssistantOutput } from "../transports/assistant-output.js";
-import type { AssistantMessage, Context, Model, ToolResultMessage, UserMessage } from "../types.js";
+import type {
+  AssistantMessage,
+  Context,
+  Model,
+  StandardToolResultMessage,
+  UserMessage,
+} from "../types.js";
 import { buildGoogleInteractionsParams } from "./google-interactions-request.js";
 import { makeModel } from "./google-shared.test-helpers.js";
 
@@ -239,7 +245,9 @@ describe("buildGoogleInteractionsParams", () => {
 
   it("normalizes toolResult images to mime_type and empty text to a single space", () => {
     const base = { role: "toolResult", toolName: "read", isError: false, timestamp: 0 } as const;
-    const cases: Array<[id: string, content: ToolResultMessage["content"], result: unknown[]]> = [
+    const cases: Array<
+      [id: string, content: StandardToolResultMessage["content"], result: unknown[]]
+    > = [
       [
         "call_image",
         [text("Read image file"), { type: "image", mimeType: "image/png", data: "base64data" }],

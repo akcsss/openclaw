@@ -1,7 +1,7 @@
-import type { Model } from "@openclaw/llm-core";
+import type { Model, NativeContext } from "@openclaw/llm-core";
 import type { SessionContextBudgetStatus } from "../../../config/sessions.js";
 import { resolveEffectiveCompactionReserveTokens } from "../../agent-compaction-constants.js";
-import type { AgentMessage, StreamFn } from "../../runtime/index.js";
+import type { AgentMessage } from "../../runtime/index.js";
 import { calculateContextTokens } from "../../runtime/index.js";
 import {
   SAFETY_MARGIN,
@@ -241,7 +241,7 @@ export function resolvePersistedRequestAnchor(
 }
 
 export function estimateProjectedRequestTokenPressure(params: {
-  context: Parameters<StreamFn>[1];
+  context: NativeContext;
   model?: Model;
   previousRequest?: MeasuredRequestContext;
   fixedTokenPressure?: FixedRequestTokenPressure;
@@ -280,7 +280,7 @@ export function estimateProjectedRequestTokenPressure(params: {
 }
 
 export function resolveProjectedRequestPressure(params: {
-  context: Parameters<StreamFn>[1];
+  context: NativeContext;
   model?: Model;
   previousRequest?: MeasuredRequestContext;
   fixedTokenPressure?: FixedRequestTokenPressure;

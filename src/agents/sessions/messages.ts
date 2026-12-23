@@ -1,6 +1,6 @@
 import { convertToLlm as convertHarnessMessages } from "../../../packages/agent-core/src/harness/messages.js";
 import type { AgentMessage } from "../../../packages/agent-core/src/types.js";
-import type { Message } from "../../llm/types.js";
+import { standardStreamContext, type Message } from "../../llm/types.js";
 import {
   attachRuntimePromptMediaFacts,
   isImageMediaFact,
@@ -23,6 +23,10 @@ export function convertToLlm(messages: AgentMessage[]): Message[] {
     }
   });
   return converted;
+}
+
+export function convertToStandardMessages(messages: AgentMessage[]) {
+  return standardStreamContext({ messages: convertToLlm(messages) }).messages;
 }
 
 export function convertToLlmWithBlockImages(

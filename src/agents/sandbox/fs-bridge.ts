@@ -133,6 +133,21 @@ class SandboxFsBridgeImpl implements SandboxFsBridge {
     return (await this.readFileWithSource(params)).data;
   }
 
+  async readFileWithContentLimit(
+    params: Parameters<NonNullable<SandboxFsBridge["readFileWithContentLimit"]>>[0],
+  ): Promise<Buffer> {
+    const target = this.resolveResolvedPath(params);
+    return (
+      await this.readPinnedFile(
+        target,
+        params.maxBytes,
+        params.signal,
+        params.expectedPolicyPath,
+        params,
+      )
+    ).data;
+  }
+
   async readFileWithSource(
     params: Parameters<SandboxFsBridge["readFile"]>[0],
   ): ReturnType<NonNullable<SandboxFsBridge["readFileWithSource"]>> {
@@ -360,13 +375,27 @@ class SandboxFsBridgeImpl implements SandboxFsBridge {
 
   private async readPinnedFile(
     target: SandboxResolvedFsPath,
-    maxBytes?: number,
+    hardLimit?: number,
     signal?: AbortSignal,
     expectedPolicyPath?: string,
+    contentLimit?: Parameters<NonNullable<SandboxFsBridge["readFileWithContentLimit"]>>[0],
   ): ReturnType<NonNullable<SandboxFsBridge["readFileWithSource"]>> {
     const opened = await this.pathGuard.openReadableFile(target, signal, expectedPolicyPath);
     try {
       signal?.throwIfAborted();
+      let maxBytes = hardLimit;
+      if (contentLimit && (hardLimit === undefined || hardLimit > contentLimit.limitBytes)) {
+        maxBytes = contentLimit.limitBytes;
+        if (opened.stat.size > maxBytes) {
+          const prefix = Buffer.alloc(Math.min(4096, maxBytes));
+          const { bytesRead } = await promisify(fs.read)(opened.fd, prefix, 0, prefix.length, 0);
+          signal?.throwIfAborted();
+          if (bytesRead !== prefix.length || contentLimit.appliesTo(prefix)) {
+            throw new RangeError(`File exceeds ${contentLimit.limitBytes} bytes`);
+          }
+          maxBytes = hardLimit;
+        }
+      }
       let data: Buffer;
       if (maxBytes === undefined) {
         const readOptions = {

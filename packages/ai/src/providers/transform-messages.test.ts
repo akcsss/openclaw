@@ -5,7 +5,7 @@ import {
 } from "../provider-transcript-transform.js";
 import type { ModelInputContent, ProviderMessage, ProviderModel } from "../provider-types.js";
 import { createAssistantOutput } from "../transports/assistant-output.js";
-import type { AssistantMessage, Message, ToolResultMessage } from "../types.js";
+import type { AssistantMessage, NativeMessage as Message, ToolResultMessage } from "../types.js";
 import { makeProviderModel } from "./provider-model.test-support.js";
 import { transformMessages } from "./transform-messages.js";
 

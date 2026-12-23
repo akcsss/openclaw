@@ -121,10 +121,20 @@ export function readPreparedTextPressure(block: object, text: string): number | 
   return undefined;
 }
 
-export function estimateAudioTokenPressure(block: Record<string, unknown>): number {
+type AudioPressureInput = { data?: unknown; mimeType?: unknown };
+
+export function estimateAudioTokenPressure(block: AudioPressureInput): number {
   const data = typeof block.data === "string" ? block.data : "";
   const seconds = estimateAudioSeconds(data, block.mimeType, estimateBase64DecodedBytes(data));
   return CONTENT_BLOCK_OVERHEAD_TOKENS + Math.ceil(seconds * 32);
+}
+
+export function prepareProjectedAudioPressure(block: { text: string }, audio: AudioPressureInput) {
+  prepareTextPressure(
+    block,
+    block.text,
+    estimateAudioTokenPressure(audio) - CONTENT_BLOCK_OVERHEAD_TOKENS,
+  );
 }
 
 function estimateContentBlockTokenPressure(

@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import type { AgentMessage } from "openclaw/plugin-sdk/agent-core";
 import { SessionManager } from "openclaw/plugin-sdk/agent-sessions";
 import { afterEach, describe, expect, it } from "vitest";
@@ -216,7 +217,7 @@ describe("installSessionToolResultGuard", () => {
           { sessionId: sm.getSessionId(), streamStrategy: "test" },
           () => {},
         );
-        await observer.onModelRequest(model, context);
+        await observer.onModelRequest(model, standardStreamContext(context));
         observer.onModelUsage({ cacheRead: 8_000 });
         const replay = SessionManager.fromEntries(sm.getPersistedEntries()).buildSessionContext();
         const replayContext = { ...context, messages: convertToLlm(replay.messages) };
@@ -231,7 +232,9 @@ describe("installSessionToolResultGuard", () => {
         expect(JSON.stringify(convertResponsesMessages(model, replayContext, providers))).toBe(
           encoded,
         );
-        expect(await observer.onModelRequest(model, replayContext)).toMatchObject({
+        expect(
+          await observer.onModelRequest(model, standardStreamContext(replayContext)),
+        ).toMatchObject({
           prefixUnchanged: true,
           changes: null,
         });

@@ -19,6 +19,7 @@ import {
   shouldCompact,
   type AgentEvent,
 } from "./agent-core.js";
+import { Agent as RuntimeAgent } from "./agent-core.runtime.js";
 
 const admissionFailurePhases = [
   "prepare-throw",
@@ -169,7 +170,7 @@ it.each([
       [{ type: "text", text: "Continued" }],
     ]),
   );
-  const agent = new Agent({
+  const agent = new RuntimeAgent({
     initialState: {
       tools: toToolDefinitions([
         {

@@ -1,3 +1,4 @@
+import { standardStreamContext } from "@openclaw/llm-core/types";
 import { asOptionalRecord } from "@openclaw/normalization-core/record-coerce";
 import { Type } from "typebox";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -114,7 +115,7 @@ function row(id: string, toolName: string, result: AgentToolResult<unknown>): To
 }
 
 function transcript(model: Model, result: ToolResultMessage): Context {
-  return {
+  return standardStreamContext({
     tools: [{ name: result.toolName, description: result.toolName, parameters: Type.Object({}) }],
     messages: [
       assistantMessage(
@@ -124,7 +125,7 @@ function transcript(model: Model, result: ToolResultMessage): Context {
       ),
       result,
     ],
-  };
+  });
 }
 
 async function expectNativeImages(result: ToolResultMessage, expected: string[]) {

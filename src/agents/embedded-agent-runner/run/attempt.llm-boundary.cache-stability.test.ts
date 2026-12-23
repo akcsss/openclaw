@@ -45,7 +45,7 @@ import {
   createAssistant,
   testModel,
 } from "../../sessions/agent-session-loop-correctness.test-support.js";
-import { convertToLlm } from "../../sessions/messages.js";
+import { convertToStandardMessages as convertToLlm } from "../../sessions/messages.js";
 import { sessionManagerReadInitialContext } from "../../sessions/session-manager-current-turn.js";
 import { SessionManager } from "../../sessions/session-manager.js";
 import { makeAgentAssistantMessage } from "../../test-helpers/agent-message-fixtures.js";

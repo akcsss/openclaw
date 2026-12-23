@@ -26,7 +26,7 @@ import { sanitizeSessionHistory } from "./embedded-agent-runner/replay-history.j
 import { resolveImageCompressionModelPolicy } from "./image-compression-policy.js";
 import type { PreparedModelRuntimeSnapshot } from "./prepared-model-runtime.js";
 import type { AgentMessage } from "./runtime/index.js";
-import { convertToLlm } from "./sessions/messages.js";
+import { convertToStandardMessages as convertToLlm } from "./sessions/messages.js";
 import { ModelRegistry } from "./sessions/model-registry.js";
 import { resolveTranscriptPolicy } from "./transcript-policy.js";
 import { makeZeroUsageSnapshot } from "./usage.js";

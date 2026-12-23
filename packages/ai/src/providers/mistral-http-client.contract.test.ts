@@ -2,6 +2,8 @@ import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { Type } from "typebox";
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureAiTransportHost, getAiTransportHost } from "../host.js";
+import { assistantMessage } from "../provider-transport-parity.test-support.js";
+import { PROVIDER_CONTEXT_HANDOFF, PROVIDER_MODEL_INPUT } from "../provider-types.js";
 import { streamMistral } from "./mistral.js";
 import { makeProviderModel } from "./provider-model.test-support.js";
 import { publishRuntimeToolInputSchema } from "./tool-schema-json-projection.js";
@@ -34,6 +36,48 @@ function captureRequest(response = sse()) {
 }
 
 describe("Mistral HTTPClient contract", () => {
+  it("delivers a tool recording after its result through the SDK", async () => {
+    const requests = captureRequest();
+    const call = { type: "toolCall" as const, id: "call_read", name: "read", arguments: {} };
+    await streamMistral(
+      model,
+      { messages: [] },
+      {
+        apiKey: "fixture-key",
+        [PROVIDER_MODEL_INPUT]: ["text", "audio"],
+        [PROVIDER_CONTEXT_HANDOFF]: async () => ({
+          messages: [
+            assistantMessage(model, [call], { stopReason: "toolUse" }),
+            {
+              role: "toolResult",
+              toolCallId: call.id,
+              toolName: call.name,
+              isError: false,
+              timestamp: 1,
+              content: [
+                { type: "text", text: "read recording" },
+                { type: "audio", mimeType: "audio/wav", data: "UklGRg==" },
+              ],
+            },
+          ],
+        }),
+      },
+    ).result();
+    expect(await requests[0]?.json()).toMatchObject({
+      messages: [
+        { role: "assistant" },
+        { role: "tool", content: [{ type: "text", text: "read recording" }] },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Audio from tool result #1 (read):" },
+            { type: "input_audio", input_audio: "UklGRg==" },
+          ],
+        },
+      ],
+    });
+  });
+
   it.each([
     ["absent", {}, 0, "unavailable"],
     ["zero", { cached_tokens: 0 }, 0, "available"],

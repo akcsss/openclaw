@@ -1,5 +1,6 @@
+export { Agent } from "../../plugin-sdk/agent-core.runtime.js";
+export type { AgentOptions } from "../../../packages/agent-core/src/agent.js";
 export {
-  Agent,
   bashExecutionToText,
   calculateContextTokens,
   estimateContextTokens,
@@ -15,16 +16,15 @@ export type {
   AfterToolCallResult,
   AgentEvent,
   AgentMessage,
-  AgentOptions,
-  AgentState,
   AgentToolResult as StandardAgentToolResult,
   CompactionPreparation,
   CompactionResult,
   SessionTreeEntry,
-  StreamFn,
   ThinkingLevel,
 } from "../../plugin-sdk/agent-core.js";
 export type {
+  AgentState,
+  StreamFn,
   AgentTool,
   AgentToolResult,
   AgentToolUpdateCallback,

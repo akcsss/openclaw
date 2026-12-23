@@ -2,7 +2,7 @@ import type {
   AssistantMessage,
   AssistantMessageEvent,
   ImageContent,
-  Message,
+  NativeMessage as Message,
   Model,
   ModelThinkingLevel,
   PreparedSystemPrompt,
@@ -197,12 +197,12 @@ export interface CustomAgentMessages {
 
 export type AgentMessage = Message | CustomAgentMessages[keyof CustomAgentMessages];
 
-export interface AgentState {
+export interface AgentState<TTool extends AgentTool = AgentTool> {
   systemPrompt: string;
   model: Model;
   thinkingLevel: ThinkingLevel;
-  set tools(tools: AgentTool[]);
-  get tools(): AgentTool[];
+  set tools(tools: TTool[]);
+  get tools(): TTool[];
   set messages(messages: AgentMessage[]);
   get messages(): AgentMessage[];
   readonly isStreaming: boolean;

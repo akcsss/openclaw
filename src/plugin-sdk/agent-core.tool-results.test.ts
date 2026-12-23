@@ -1,6 +1,13 @@
 import { Type } from "typebox";
-import { expect, it } from "vitest";
-import type { AgentTool, AgentToolResult, AgentToolUpdateCallback } from "./agent-core.js";
+import { expect, expectTypeOf, it } from "vitest";
+import type {
+  Agent,
+  AgentOptions,
+  AgentState,
+  AgentTool,
+  AgentToolResult,
+  AgentToolUpdateCallback,
+} from "./agent-core.js";
 
 it("forwards SDK tool updates and execution results to standard result consumers", async () => {
   const parameters = Type.Object({ value: Type.String() });
@@ -27,4 +34,12 @@ it("forwards SDK tool updates and execution results to standard result consumers
   );
   expect(updates).toEqual([{ content: [], details: result.details }]);
   expect(result.content).toEqual([{ type: "text", text: "ok" }]);
+});
+
+it("keeps SDK tools assignable across agent initialization and state", () => {
+  expectTypeOf<Agent["state"]["tools"]>().toEqualTypeOf<AgentTool[]>();
+  expectTypeOf<AgentState["tools"]>().toEqualTypeOf<AgentTool[]>();
+  expectTypeOf<NonNullable<AgentOptions["initialState"]>["tools"]>().toEqualTypeOf<
+    AgentTool[] | undefined
+  >();
 });

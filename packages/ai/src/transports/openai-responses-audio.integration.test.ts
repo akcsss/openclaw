@@ -1,4 +1,4 @@
-import type { Context, Model } from "@openclaw/llm-core";
+import type { Context, Model, NativeContext } from "@openclaw/llm-core";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { assistantMessage } from "../provider-transport-parity.test-support.js";
 import {
@@ -178,7 +178,7 @@ it("continues matching audio-only history and replays when its bytes change", as
 it("sends managed tool audio once in a labelled user message after the function output", async () => {
   const server = await loopback();
   const call = { type: "toolCall" as const, id: "call_listen", name: "listen", arguments: {} };
-  const context: Context = {
+  const context: NativeContext = {
     messages: [
       userMessage("listen"),
       assistantMessage(model, [call], { stopReason: "toolUse" }),

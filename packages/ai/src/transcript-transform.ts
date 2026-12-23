@@ -25,7 +25,7 @@ import type {
   AudioContent,
   AssistantHistoryMessage,
   ImageContent,
-  Message,
+  NativeMessage as Message,
   Model,
   TextContent,
   ToolCall,

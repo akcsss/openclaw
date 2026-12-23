@@ -10,7 +10,7 @@ import {
   hasRuntimeContextMarker,
   isRuntimeContextMessage,
   readRuntimeContextMetadata,
-  type Context,
+  type NativeContext as Context,
   type Message,
   type AssistantMessageEventStreamLike,
 } from "../llm/types.js";

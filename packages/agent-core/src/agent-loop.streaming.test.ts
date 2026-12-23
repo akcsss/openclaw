@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createDeferred } from "../../../test/helpers/promise.js";
 import { runAgentLoop } from "./agent-loop.js";
 import {
+  captureAgent,
   captureAgentLoop,
   collectEvents,
   config,
@@ -16,6 +17,34 @@ import { type AssistantMessage, createAssistantMessageEventStream, type Context 
 import type { AgentEvent, StreamFn } from "./types.js";
 
 describe("agentLoop streaming updates", () => {
+  it.each([true, false])(
+    "projects dispatch recordings out of stream callbacks (outer audio: %s)",
+    async (outerAudio) => {
+      const audio = { type: "audio" as const, data: "Y2xpcA==", mimeType: "audio/wav" };
+      const text = { type: "text" as const, text: "read clip" };
+      const details = { id: "read", result: { content: [text, audio], details: { ok: true } } };
+      const content = outerAudio ? [text, audio] : [text];
+      const { agent, requests } = captureAgent([
+        { ...makeTool("dispatch_action"), execute: async () => ({ content, details }) },
+      ]);
+      await agent.prompt("Listen");
+      const omitted = {
+        type: "text",
+        text: "(audio omitted: provider does not support audio input)",
+      };
+      const projected = requests[1]?.at(-1);
+      expect(projected?.content).toEqual(outerAudio ? [text, omitted] : [text]);
+      expect(projected?.role === "toolResult" && projected.details).toEqual({
+        id: "read",
+        result: { content: [text, omitted], details: { ok: true } },
+      });
+      expect(agent.state.messages.find((message) => message.role === "toolResult")).toMatchObject({
+        content: outerAudio ? [text, audio] : [text],
+        details: { result: { content: [text, audio] } },
+      });
+    },
+  );
+
   it("forwards the tool completion sink's pending promise and rejection", async () => {
     const completion = createDeferred();
     const failure = new Error("listener failed");

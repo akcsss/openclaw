@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Context, Model } from "../../../llm/types.js";
 import { OPENCLAW_RUNTIME_CONTEXT_CUSTOM_TYPE } from "../../internal-runtime-context.js";
 import type { AgentMessage } from "../../runtime/index.js";
-import { convertToLlm } from "../../sessions/messages.js";
+import { convertToStandardMessages as convertToLlm } from "../../sessions/messages.js";
 import { makeAgentAssistantMessage } from "../../test-helpers/agent-message-fixtures.js";
 import { resolveTranscriptPolicy } from "../../transcript-policy.js";
 import { normalizeMessagesForLlmBoundary } from "./attempt-llm-boundary.js";

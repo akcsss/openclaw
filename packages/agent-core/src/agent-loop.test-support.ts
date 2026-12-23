@@ -68,7 +68,7 @@ export function makeAssistantMessage(content: AssistantMessage["content"]): Assi
   };
 }
 
-export function makeTool(name: string, executed: string[] = []): AgentTypes.AgentTool {
+export function makeTool(name: string, executed: string[] = []): AgentTypes.StandardAgentTool {
   return {
     name,
     label: name,

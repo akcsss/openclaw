@@ -3,7 +3,7 @@ import {
   labelRuntimeContextContent,
   RUNTIME_CONTEXT_CUSTOM_TYPE,
   type ImageContent,
-  type Message,
+  type NativeMessage as Message,
   type TextContent,
 } from "@openclaw/llm-core/types";
 import { parseDateStringTimestampMs as parseSessionTimestampMs } from "@openclaw/normalization-core/number-coercion";

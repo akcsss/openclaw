@@ -1,3 +1,4 @@
+import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { TSchema } from "typebox";
 import type {
   ModelDataCostRates,
@@ -428,7 +429,8 @@ export type HistoryUsage = Omit<Usage, "cost"> & { cost?: Usage["cost"] };
 
 export type AssistantHistoryMessage = Omit<AssistantMessage, "usage"> & { usage: HistoryUsage };
 
-export type Message = UserMessage | AssistantHistoryMessage | ToolResultMessage;
+export type NativeMessage = UserMessage | AssistantHistoryMessage | ToolResultMessage;
+export type Message = StandardMessage;
 
 export type ImagesInputContent = TextContent | ImageContent;
 export type ImagesOutputContent = TextContent | ImageContent;
@@ -465,10 +467,10 @@ export interface PreparedSystemPrompt {
   readonly relocation?: Readonly<{ remainingPrompt: string; relocatable: string }> | null;
 }
 
-export interface Context {
+export interface NativeContext {
   systemPrompt?: string;
   preparedSystemPrompt?: PreparedSystemPrompt;
-  messages: Message[];
+  messages: NativeMessage[];
   tools?: Tool[];
 }
 
@@ -634,21 +636,39 @@ export interface StandardToolResultMessage<TDetails = unknown> extends Omit<
   content: (TextContent | ImageContent)[];
 }
 export type StandardMessage = UserMessage | AssistantHistoryMessage | StandardToolResultMessage;
-export interface StandardContext extends Omit<Context, "messages"> {
+export type StandardContext = Context;
+export interface Context extends Omit<NativeContext, "messages"> {
   messages: StandardMessage[];
 }
 
-function isStandardMessage(message: Message): message is StandardMessage {
+function isAudioBlock(block: unknown): block is { type: "audio" } {
+  return isRecord(block) && block.type === "audio";
+}
+
+function hasNestedAudio(details: unknown): details is { result: { content: unknown[] } } {
   return (
-    message.role !== "toolResult" ||
-    !Array.isArray(message.content) ||
-    !message.content.some((block) => block?.type === "audio")
+    isRecord(details) &&
+    isRecord(details.result) &&
+    Array.isArray(details.result.content) &&
+    details.result.content.some(isAudioBlock)
   );
 }
-function isStandardContext(context: Context): context is StandardContext {
+
+function audioOmission(): TextContent {
+  return { type: "text", text: "(audio omitted: provider does not support audio input)" };
+}
+
+function isStandardMessage(message: NativeMessage): message is StandardMessage {
+  return (
+    message.role !== "toolResult" ||
+    ((!Array.isArray(message.content) || !message.content.some(isAudioBlock)) &&
+      !hasNestedAudio(message.details))
+  );
+}
+function isStandardContext(context: NativeContext): context is Context {
   return context.messages.every(isStandardMessage);
 }
-export function standardStreamContext(context: Context): StandardContext {
+export function standardStreamContext(context: NativeContext): Context {
   if (isStandardContext(context)) {
     return context;
   }
@@ -658,16 +678,23 @@ export function standardStreamContext(context: Context): StandardContext {
       if (isStandardMessage(message)) {
         return message;
       }
+      const { content, details } = message;
       return {
         ...message,
-        content: message.content.map((block) =>
-          block?.type === "audio"
-            ? {
-                type: "text" as const,
-                text: "(audio omitted: provider does not support audio input)",
-              }
-            : block,
-        ),
+        content: Array.isArray(content)
+          ? content.map((block) => (isAudioBlock(block) ? audioOmission() : block))
+          : content,
+        ...(hasNestedAudio(details) && {
+          details: {
+            ...details,
+            result: {
+              ...details.result,
+              content: details.result.content.map((block) =>
+                isAudioBlock(block) ? audioOmission() : block,
+              ),
+            },
+          },
+        }),
       };
     }),
   };
