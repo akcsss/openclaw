@@ -13,7 +13,7 @@ export {
   readNumberParam,
   readToolStringParam as readStringParam,
 } from "../../../../src/agents/tools/common.js";
-export type { AnyAgentTool } from "../../../../src/agents/tools/common.js";
+export type { StandardAnyAgentTool as AnyAgentTool } from "../../../../src/agents/tools/common.js";
 export {
   resolveMemorySearchConfig,
   resolveMemorySearchSyncConfig,

@@ -29,7 +29,7 @@ export function jsonResult<TDetails>(payload: TDetails): SdkToolResult<TDetails>
 export function memoryRecallResult<TDetails>(
   payload: TDetails,
   untrusted: boolean,
-): AgentToolResult<TDetails> {
+): SdkToolResult<TDetails> {
   const result = jsonResult(payload);
   return untrusted ? attachInternalToolResultContentSource(result, "untrusted-memory") : result;
 }

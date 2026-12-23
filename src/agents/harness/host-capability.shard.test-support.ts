@@ -6,7 +6,7 @@ import {
   prepareAgentRunAdmission,
   type PreparedAgentRunAdmission,
 } from "../admitted-run-context.js";
-import type { AnyAgentTool } from "../tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "../tools/common.js";
 import { createAgentHarnessHostCapabilities } from "./host-capability.js";
 
 type HostAttempt = Parameters<typeof createAgentHarnessHostCapabilities>[0]["attempt"];

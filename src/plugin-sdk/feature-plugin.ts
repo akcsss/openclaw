@@ -1,7 +1,6 @@
 import { asOptionalObjectRecord, isRecord } from "@openclaw/normalization-core/record-coerce";
 import { truncateUtf16Safe } from "@openclaw/normalization-core/utf16-slice";
 import type { TSchema } from "typebox";
-import type { AgentToolUpdateCallback } from "../agents/runtime/index.js";
 import {
   bindToolOperationResolver,
   bindToolPolicyNames,
@@ -19,6 +18,7 @@ import {
 import type { PluginCommandContext, PluginCommandResult } from "../plugins/plugin-command.types.js";
 import { validateJsonSchemaValue } from "../plugins/schema-validator.js";
 import type { JsonSchemaObject } from "../shared/json-schema.types.js";
+import type { AgentToolUpdateCallback } from "./agent-core.js";
 import type {
   FeatureContract,
   FeatureEvent,

@@ -116,6 +116,7 @@ export async function submitEmbeddedAttemptPrompt(input: {
   assertHostActive?: SessionSourceAssertion;
   getUserTranscriptContexts?: () => readonly UserTranscriptContext[] | undefined;
   withTranscriptWrite?: <T>(write: () => Promise<T>) => Promise<T>;
+  committedToolResultRounds?: () => readonly number[] | undefined;
   prepareRequestTokenPressure?: (
     context: Parameters<StreamFn>[1],
     foregroundModel?: Parameters<StreamFn>[0],
@@ -229,13 +230,18 @@ export async function submitEmbeddedAttemptPrompt(input: {
           ) {
             const native = await handoffForPressure();
             assertRequestCurrent();
-            selectToolAudio(native.messages, (index, slot, audio) => {
-              const projected = context.messages[index];
-              const block = projected?.role === "toolResult" ? projected.content[slot] : undefined;
-              if (block?.type === "text") {
-                prepareProjectedAudioPressure(block, audio);
-              }
-            });
+            selectToolAudio(
+              native.messages,
+              (index, slot, audio) => {
+                const projected = context.messages[index];
+                const block =
+                  projected?.role === "toolResult" ? projected.content[slot] : undefined;
+                if (block?.type === "text") {
+                  prepareProjectedAudioPressure(block, audio);
+                }
+              },
+              input.committedToolResultRounds?.(),
+            );
           }
           const fixedTokenPressure = foregroundRequest
             ? input.prepareRequestTokenPressure?.(context, model)

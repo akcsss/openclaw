@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
+import { standardToolResult } from "../llm/types.js";
 import type { OpenClawPluginToolContext } from "../plugins/tool-types.js";
 import { shellEscape } from "../shared/shell-quote.js";
 import type { AdmittedRunOperatorAuthority } from "./admitted-run-context.js";
@@ -61,10 +62,12 @@ export function bindSessionExec(params: {
       throw new Error("Session exec requires POSIX command arguments.");
     }
     call.used = true;
-    return exec.execute(
-      randomUUID(),
-      { command: argv.map(shellEscape).join(" "), awaitResults: true, timeoutSeconds },
-      active,
+    return standardToolResult(
+      await exec.execute(
+        randomUUID(),
+        { command: argv.map(shellEscape).join(" "), awaitResults: true, timeoutSeconds },
+        active,
+      ),
     );
   };
 }

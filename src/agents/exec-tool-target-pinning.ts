@@ -5,6 +5,7 @@ import {
   EXEC_MANUAL_COLLECTION_FOLLOW_UP,
   renderProcessFollowUp,
 } from "./bash-tools.exec-output.js";
+import { standardToolExecution } from "./standard-tool-execution.js";
 import { markToolExecutionNotStarted } from "./tool-effect-receipt.js";
 import type { AnyAgentTool } from "./tools/common.js";
 
@@ -116,10 +117,10 @@ function createScheduledExecProjection(
     ...pinnedTool,
     name: projection.name,
     description: projection.description,
-    execute: async (toolCallId, args, signal, onUpdate) => {
+    execute: standardToolExecution(async (toolCallId, args, signal, onUpdate) => {
       const result = await pinnedTool.execute(toolCallId, args, signal, onUpdate);
       return retargetProcessFollowUp(result, projection.processToolName);
-    },
+    }),
   };
 }
 

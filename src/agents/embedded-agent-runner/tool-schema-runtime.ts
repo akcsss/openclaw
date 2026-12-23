@@ -7,6 +7,8 @@ import {
   normalizeProviderToolSchemasWithPlugin,
 } from "../../plugins/provider-runtime.js";
 import type { AgentTool } from "../runtime/index.js";
+import { standardToolExecution } from "../standard-tool-execution.js";
+import type { AnyAgentTool, StandardAnyAgentTool } from "../tools/common.js";
 import { log } from "./logger.js";
 
 type ProviderToolSchemaParams<TSchemaType extends TSchema = TSchema, TResult = unknown> = {
@@ -24,6 +26,7 @@ type ProviderToolSchemaParams<TSchemaType extends TSchema = TSchema, TResult = u
 
 function buildProviderToolSchemaParams<TSchemaType extends TSchema = TSchema, TResult = unknown>(
   params: ProviderToolSchemaParams<TSchemaType, TResult>,
+  executions?: Map<StandardAnyAgentTool["execute"], AnyAgentTool["execute"]>,
 ) {
   const context = {
     config: params.config,
@@ -40,7 +43,11 @@ function buildProviderToolSchemaParams<TSchemaType extends TSchema = TSchema, TR
       modelId: params.modelId,
       modelApi: params.modelApi,
       model: params.model,
-      tools: params.tools,
+      tools: params.tools.map((tool: AnyAgentTool) => {
+        const execute = standardToolExecution(tool.execute);
+        executions?.set(execute, tool.execute);
+        return { ...tool, execute };
+      }),
     },
   };
 }
@@ -49,9 +56,17 @@ export function normalizeProviderToolSchemas<
   TSchemaType extends TSchema = TSchema,
   TResult = unknown,
 >(params: ProviderToolSchemaParams<TSchemaType, TResult>): AgentTool<TSchemaType, TResult>[] {
-  const pluginNormalized = normalizeProviderToolSchemasWithPlugin(
-    buildProviderToolSchemaParams(params),
+  const executions = new Map<StandardAnyAgentTool["execute"], AnyAgentTool["execute"]>();
+  const normalized = normalizeProviderToolSchemasWithPlugin(
+    buildProviderToolSchemaParams(params, executions),
   );
+  const pluginNormalized =
+    Array.isArray(normalized) && normalized.some((tool) => executions.has(tool.execute))
+      ? normalized.map((tool) => {
+          const execute = executions.get(tool.execute);
+          return execute ? { ...tool, execute } : tool;
+        })
+      : normalized;
   return Array.isArray(pluginNormalized)
     ? (pluginNormalized as AgentTool<TSchemaType, TResult>[])
     : params.tools;

@@ -10,6 +10,7 @@ import type {
   AgentToolProgress,
   AgentToolResult,
   AgentToolUpdateCallback,
+  StandardAgentToolResult,
 } from "../../../packages/agent-core/src/types.js";
 import { readSnakeCaseParamRaw } from "../../param-key.js";
 import { ToolAuthorizationError, ToolInputError } from "../tool-input-error.js";
@@ -39,21 +40,24 @@ export type AgentToolWithMeta<TParameters extends TSchema, TResult> = AgentTool<
   finalizeBeforeToolCallParams?: (params: unknown, preparedParams: unknown) => unknown;
 };
 
-type ErasedAgentToolExecute<TDetails> = {
+type ErasedAgentTool<TDetails, Result extends AgentToolResult<TDetails>> = Omit<
+  AgentToolWithMeta<TSchema, TDetails>,
+  "execute"
+> & {
   execute(
     this: void,
     toolCallId: string,
     params: unknown,
     signal?: AbortSignal,
-    onUpdate?: AgentToolUpdateCallback<TDetails>,
-  ): Promise<AgentToolResult<TDetails>>;
+    onUpdate?: (partialResult: Result) => void,
+  ): Promise<Result>;
 };
 
-export type AnyAgentTool<TDetails = unknown> = Omit<
-  AgentToolWithMeta<TSchema, TDetails>,
-  "execute"
-> &
-  ErasedAgentToolExecute<TDetails>;
+export type AnyAgentTool<TDetails = unknown> = ErasedAgentTool<TDetails, AgentToolResult<TDetails>>;
+export type StandardAnyAgentTool<TDetails = unknown> = ErasedAgentTool<
+  TDetails,
+  StandardAgentToolResult<TDetails>
+>;
 
 type StringParamOptions = {
   required?: boolean;

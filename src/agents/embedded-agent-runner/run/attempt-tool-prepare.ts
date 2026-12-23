@@ -32,7 +32,7 @@ import { loadPairedComputerUseAvailabilityForSurface } from "../../computer-use-
 import { prepareConversationCapabilityProfile } from "../../conversation-capability-profile.js";
 import { projectConversationToolNames } from "../../conversation-tool-policy-pipeline.js";
 import { TOOL_CALL_RAW_TOOL_NAME } from "../../core-tool-facts.js";
-import { gateBoundTool } from "../../harness/host-bound-tool.js";
+import { bindNativeToolSurface, gateBoundTool } from "../../harness/host-bound-tool.js";
 import { isWorkspaceTool } from "../../harness/host-capability-workspace.js";
 import { captureHarnessToolConstructionFacts } from "../../harness/host-requester.js";
 import { createAgentHarnessToolSurfaceRuntimeCore } from "../../harness/tool-surface-bridge.js";
@@ -544,7 +544,7 @@ export async function prepareEmbeddedAttemptToolBase(params: {
       );
       let boundTools = allTools;
       if (attempt.hostCapabilities) {
-        boundTools = attempt.hostCapabilities.bindToolSurface(allTools);
+        boundTools = bindNativeToolSurface(attempt.hostCapabilities, allTools);
       } else if (workspaceReadiness) {
         if (!assertActive) {
           throw new Error("Workspace tools require active run authority");

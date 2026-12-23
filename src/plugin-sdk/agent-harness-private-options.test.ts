@@ -6,6 +6,7 @@ import * as toolSurfaceCore from "../agents/harness/tool-surface-bridge.js";
 import { resolveBuiltInModelProfile } from "../agents/model-profiles/built-in.js";
 import * as pluginTools from "../agents/openclaw-plugin-tools.js";
 import type { OpenClawToolsOptions as CoreTools } from "../agents/openclaw-tools.types.js";
+import { standardAgentTool } from "../agents/standard-agent-tool.js";
 import { createStubTool } from "../agents/test-helpers/agent-tool-stubs.js";
 import { createPluginOnlyToolConstructionPlan } from "../agents/test-helpers/tool-construction-plan.js";
 import { prepareAgentToolSurfacePresentation } from "../agents/tool-surface-model-plan.js";
@@ -239,7 +240,9 @@ it.each([false, true])(
     });
     onTestFinished(runtime.cleanup);
     const tools = ["read", "skills_read", "write"].map(createStubTool);
-    expect(runtime.compactTools(tools).tools.map((tool) => tool.name)).toEqual(["read"]);
+    expect(
+      runtime.compactTools(tools.map(standardAgentTool)).tools.map((tool) => tool.name),
+    ).toEqual(["read"]);
   },
 );
 

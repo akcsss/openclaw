@@ -9,7 +9,6 @@ import {
 import { resolveContainerPathCandidate } from "./path-policy.js";
 import { resolveSandboxFileMutationQueueKey } from "./sandbox/file-mutation-identity.js";
 import type { SandboxFsBridge } from "./sandbox/fs-bridge.js";
-import { hasNonTextHeader } from "./sessions/tools/read-attachment.js";
 import { decodeReadTextBuffer } from "./sessions/tools/read-text-capture.js";
 
 type SandboxFileOperationsParams = {
@@ -45,11 +44,10 @@ export function createSandboxReadOperations(params: SandboxFileOperationsParams)
           cwd: params.root,
           signal: signal ?? params.abortSignal,
         };
-        if (bounded && params.bridge.readFileWithContentLimit) {
-          return await params.bridge.readFileWithContentLimit({
+        if (bounded && params.bridge.readFileWithNonTextLimit) {
+          return await params.bridge.readFileWithNonTextLimit({
             ...request,
             limitBytes: MAX_AUDIO_BYTES,
-            appliesTo: hasNonTextHeader,
           });
         }
         return await params.bridge.readFile({

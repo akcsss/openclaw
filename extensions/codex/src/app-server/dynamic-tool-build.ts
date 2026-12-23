@@ -67,6 +67,7 @@ import {
   isCodexDynamicToolExcluded,
   placeDisabledNativeShellToolsInDirectNamespace,
   type NodeExecAvailabilityRef,
+  type OpenClawDynamicTool,
 } from "./shell-dynamic-tools.js";
 import { filterCodexVisionTools } from "./vision-tools.js";
 import { resolveCodexWebSearchPlan, type CodexNativeWebSearchSupport } from "./web-search.js";
@@ -77,9 +78,6 @@ type OpenClawCodingToolsOptions = NonNullable<
   >[0]
 >;
 
-type OpenClawCodingToolsFactory =
-  (typeof import("openclaw/plugin-sdk/agent-harness"))["createOpenClawCodingToolsAsync"];
-type OpenClawDynamicTool = Awaited<ReturnType<OpenClawCodingToolsFactory>>[number];
 type OpenClawSandboxContext = Awaited<ReturnType<typeof resolveSandboxContext>>;
 type CodexDynamicToolBuildEvent = Parameters<NonNullable<CodexRunAttemptParams["onAgentEvent"]>>[0];
 const CODEX_MEMORY_FLUSH_DYNAMIC_TOOL_ALLOW = new Set(["read", "write"]);

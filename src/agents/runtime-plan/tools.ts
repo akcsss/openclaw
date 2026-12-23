@@ -93,14 +93,17 @@ function preserveRuntimeToolMetadata<TSchemaType extends TSchema = TSchema, TRes
   return normalizedTools;
 }
 
-export function normalizeAgentRuntimeTools<
-  TSchemaType extends TSchema = TSchema,
-  TResult = unknown,
->(
-  params: Omit<AgentRuntimeToolPolicyParams<TSchemaType, TResult>, "tools"> & {
-    tools: readonly AgentTool<TSchemaType, TResult>[];
-  },
-): AgentTool<TSchemaType, TResult>[] {
+export function normalizeAgentRuntimeTools<T extends TSchema = TSchema, D = unknown>(
+  params: Omit<AgentRuntimeToolPolicyParams<T, D>, "tools"> & { tools: readonly AgentTool<T, D>[] },
+): AgentTool<T, D>[] {
+  return normalizeRuntimeToolProjection<T, D, AgentTool<T, D>>(params).normalized;
+}
+
+export function normalizeRuntimeToolProjection<
+  T extends TSchema,
+  D,
+  Source extends AgentTool<T, D>,
+>(params: Omit<AgentRuntimeToolPolicyParams<T, D>, "tools"> & { tools: readonly Source[] }) {
   const planContext = runtimePlanToolContext(params);
   const normalizableToolProjection = filterProviderNormalizableTools(params.tools);
   params.onPreNormalizationSchemaDiagnostics?.(
@@ -111,7 +114,7 @@ export function normalizeAgentRuntimeTools<
   // Normalizers adapt admitted schemas. An empty projection must stay empty
   // even when the caller has a prepared provider plan.
   if (!normalizableTools.length) {
-    return [];
+    return { sources: normalizableTools, normalized: [] };
   }
   const planNormalized = params.runtimePlan?.tools.normalize(normalizableTools, planContext);
   const normalized =
@@ -129,7 +132,10 @@ export function normalizeAgentRuntimeTools<
       allowRuntimePluginLoad: params.allowProviderRuntimePluginLoad,
     });
   const normalizedTools = Array.from(normalized);
-  return preserveRuntimeToolMetadata(normalizableTools, normalizedTools);
+  return {
+    sources: normalizableTools,
+    normalized: preserveRuntimeToolMetadata<T, D>(normalizableTools, normalizedTools),
+  };
 }
 
 export function logAgentRuntimeToolDiagnostics(params: AgentRuntimeToolPolicyParams): void {

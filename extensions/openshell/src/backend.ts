@@ -297,8 +297,8 @@ class OpenShellSandboxBackendImpl {
       resolvePath: (params) => bridge.resolvePath(params),
       readFile: (params) =>
         this.runWorkspaceOperation(() => bridge.readFile(params), params.signal),
-      readFileWithContentLimit: (params) =>
-        this.runWorkspaceOperation(() => bridge.readFileWithContentLimit(params), params.signal),
+      readFileWithNonTextLimit: (params) =>
+        this.runWorkspaceOperation(() => bridge.readFileWithNonTextLimit(params), params.signal),
       readDirectory: (params) =>
         this.runWorkspaceOperation(() => bridge.readDirectory(params), params.signal),
       writeFile: (params) =>

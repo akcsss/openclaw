@@ -9,7 +9,7 @@ import {
   registerHeadlessToolSearchCatalog,
   resolveToolSearchConfig,
 } from "../agents/tool-search.js";
-import type { AnyAgentTool } from "../agents/tools/common.js";
+import type { AnyAgentTool, StandardAnyAgentTool } from "../agents/tools/common.js";
 import {
   clearRuntimeConfigSnapshot,
   getRuntimeConfigSnapshot,
@@ -67,7 +67,7 @@ function fixture(version = 1, frozenProxy = false) {
       version: descriptorVersion,
     });
   registerVersion(version);
-  const source: AnyAgentTool = {
+  const source: StandardAnyAgentTool = {
     name: "show_incident",
     label: "Show incident",
     description: "Show an incident",

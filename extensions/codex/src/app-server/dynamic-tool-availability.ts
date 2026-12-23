@@ -1,8 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import {
-  finalizeAgentToolAvailability,
-  type AnyAgentTool,
-} from "openclaw/plugin-sdk/agent-harness-runtime";
+import { finalizeAgentToolAvailability } from "openclaw/plugin-sdk/agent-harness-runtime";
 import { readToolExecutionRefusal } from "openclaw/plugin-sdk/agent-harness-tool-runtime";
 import {
   projectCodexDynamicTools,
@@ -10,6 +7,7 @@ import {
   type ProjectedCodexDynamicTool,
 } from "./dynamic-tool-catalog.js";
 import { flattenCodexDynamicToolFunctions, type CodexDynamicToolSpec } from "./protocol.js";
+import type { OpenClawDynamicTool as AnyAgentTool } from "./shell-dynamic-tools.js";
 
 export function isCodexDynamicToolCallable(tool: Pick<AnyAgentTool, "execute">): boolean {
   return readToolExecutionRefusal(tool.execute)?.pureGate !== true;

@@ -658,16 +658,16 @@ function hasNestedAudio(details: unknown): details is { result: { content: unkno
 }
 
 export const AUDIO_OMISSION = "(audio omitted: provider does not support audio input)";
-const toolAudioNotices = new WeakSet<object>();
+const toolMediaNotices = new WeakSet<object>();
 
-export function toolAudioNotice(text = AUDIO_OMISSION): TextContent {
+export function toolMediaNotice(text = AUDIO_OMISSION): TextContent {
   const block: TextContent = { type: "text", text };
-  toolAudioNotices.add(block);
+  toolMediaNotices.add(block);
   return block;
 }
 
-export function isToolAudioNotice(block: object): boolean {
-  return toolAudioNotices.has(block);
+export function isToolMediaNotice(block: object): boolean {
+  return toolMediaNotices.has(block);
 }
 
 type ProjectableResult = Pick<ToolResultMessage, "content" | "details">;
@@ -691,7 +691,7 @@ export function standardToolResult<T extends ProjectableResult>(
   return {
     ...result,
     content: Array.isArray(content)
-      ? content.map((block) => (isAudioBlock(block) ? toolAudioNotice() : block))
+      ? content.map((block) => (isAudioBlock(block) ? toolMediaNotice() : block))
       : content,
     ...(hasNestedAudio(details) && {
       details: {
@@ -699,7 +699,7 @@ export function standardToolResult<T extends ProjectableResult>(
         result: {
           ...details.result,
           content: details.result.content.map((block) =>
-            isAudioBlock(block) ? toolAudioNotice() : block,
+            isAudioBlock(block) ? toolMediaNotice() : block,
           ),
         },
       },

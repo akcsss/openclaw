@@ -8,6 +8,7 @@ import { setCurrentPluginMetadataSnapshot } from "../../plugins/current-plugin-m
 import { createPluginMetadataSnapshotFixture } from "../../plugins/plugin-metadata.test-support.js";
 import { extractModelCompat } from "../../plugins/provider-model-compat.js";
 import { applyPreparedRuntimeAuthToModel } from "../provider-request-config.js";
+import { standardAgentTool } from "../standard-agent-tool.js";
 import { makeProviderModelFixture } from "../test-helpers/provider-model-fixture.js";
 import { createToolSearchTools } from "../tool-search.js";
 import {
@@ -105,7 +106,11 @@ describe("resolved model Tool Search policy", () => {
         modelProvider: provider,
         modelCompat: extractModelCompat(model),
       });
-      const [normalized] = normalizeGeminiToolSchemas({ provider, model, tools: [dispatch] });
+      const [normalized] = normalizeGeminiToolSchemas({
+        provider,
+        model,
+        tools: [standardAgentTool(dispatch)],
+      });
       for (const parameters of [prepared, normalized?.parameters]) {
         expect(parameters).toHaveProperty("properties.args.type", "object");
         if (model === native) {

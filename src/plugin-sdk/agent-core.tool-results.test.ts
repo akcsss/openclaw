@@ -1,3 +1,5 @@
+import type { AnyAgentTool as HarnessTool } from "openclaw/plugin-sdk/agent-harness-runtime";
+import type { AnyAgentTool } from "openclaw/plugin-sdk/core";
 import { Type } from "typebox";
 import { expect, expectTypeOf, it } from "vitest";
 import type {
@@ -26,7 +28,9 @@ it("forwards SDK tool updates and execution results to standard result consumers
   const forward: AgentToolUpdateCallback<Details> = (update) => {
     updates.push(update);
   };
-  const result: AgentToolResult<Details> = await tool.execute(
+  const erased: AnyAgentTool<Details> = tool;
+  const harness: HarnessTool<Details> = erased;
+  const result: AgentToolResult<Details> = await harness.execute(
     "call",
     { value: "ok" },
     undefined,

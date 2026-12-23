@@ -1,3 +1,5 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -16,6 +18,8 @@ import { closeOpenClawAgentDatabases } from "../../state/openclaw-agent-db-lifec
 import { wrapToolWithBeforeToolCallHook } from "../agent-tools.before-tool-call.wrapper.js";
 import { createCodingToolsGatewayCaller } from "../agent-tools.caller.js";
 import { resolveConversationCapabilityProfile } from "../conversation-capability-profile.js";
+import { createReadTool } from "../sessions/tools/read.js";
+import { standardAgentTool } from "../standard-agent-tool.js";
 import type { ToolOutcomeObserver } from "../tool-outcome-observation.js";
 import {
   clearToolSearchCatalog,
@@ -24,8 +28,13 @@ import {
 } from "../tool-search-catalog.js";
 import { resolveToolSearchConfig } from "../tool-search-config.js";
 import { ToolSearchRuntime } from "../tool-search-runtime.js";
-import { jsonResult, type AnyAgentTool } from "../tools/common.js";
+import {
+  jsonResult,
+  type AnyAgentTool as NativeTool,
+  type StandardAnyAgentTool as AnyAgentTool,
+} from "../tools/common.js";
 import { wrapToolWithGatewayCallerIdentity } from "../tools/gateway-caller-context.js";
+import { bindNativeToolSurface } from "./host-bound-tool.js";
 import { testTool } from "./host-capability.shard.test-support.js";
 import { createAdmittedHostCapabilityTestFixture } from "./host-capability.test-support.js";
 
@@ -142,7 +151,7 @@ describe("harness tool delegation through the catalog", () => {
       );
       const host = await createAdmittedHostCapabilityTestFixture({ ...identity, runId, config });
       try {
-        await callCatalog(host, { ...identity, runId, config }, assembled);
+        await callCatalog(host, { ...identity, runId, config }, standardAgentTool(assembled));
 
         if (screenAllowed) {
           expect(respond.mock.lastCall).toMatchObject([
@@ -225,3 +234,60 @@ it.each(["preparation", "finalization"] as const)(
     }
   },
 );
+
+it("keeps native recording bytes through host binding while projecting SDK updates and results", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "bound-read-"));
+  const host = await createAdmittedHostCapabilityTestFixture({
+    agentId: "main",
+    sessionId: "bound-read",
+    sessionKey: "agent:main:bound-read",
+    runId: "bound-read-run",
+    workspaceDir: root,
+  });
+  try {
+    const frame = Buffer.alloc(417);
+    frame.writeUInt32BE(0xfffb9000);
+    const bytes = Buffer.concat([frame, frame]);
+    await writeFile(path.join(root, "clip.mp3"), bytes);
+    const read = createReadTool(root, { modelHasAudio: true });
+    const tool: NativeTool = {
+      ...testTool().tool,
+      async execute(id, _args, signal, update) {
+        const result = await read.execute(id, { path: "clip.mp3" }, signal);
+        update?.(result);
+        return result;
+      },
+    };
+    const [native] = bindNativeToolSurface(host.hostCapabilities, [tool]);
+    if (!native) {
+      throw new Error("Missing native tool");
+    }
+    const onUpdate = vi.fn();
+    const nativeResult = await native.execute("native", {}, undefined, onUpdate);
+    expect(nativeResult.content[1]).toEqual({
+      type: "audio",
+      mimeType: "audio/mpeg",
+      data: bytes.toString("base64"),
+    });
+    expect(onUpdate).toHaveBeenCalledWith(nativeResult);
+    const sdkUpdate = vi.fn();
+    const [sdk] = host.hostCapabilities.bindToolSurface([standardAgentTool(tool)]);
+    if (!sdk) {
+      throw new Error("Missing SDK tool");
+    }
+    const result = await sdk.execute("sdk", {}, undefined, sdkUpdate);
+    expect(result.content[1]).toMatchObject({
+      type: "text",
+      text: expect.stringContaining("audio omitted"),
+    });
+    expect(sdkUpdate).toHaveBeenCalledWith(result);
+    host.closeAdmission();
+    await expect(native.execute("closed-native", {})).rejects.toThrow("no longer active");
+    await expect(sdk.execute("closed-sdk", {})).rejects.toThrow("no longer active");
+  } finally {
+    host.closeHost();
+    host.closeAdmission();
+    resetAgentRunRegistryForTest();
+    await rm(root, { recursive: true, force: true });
+  }
+});

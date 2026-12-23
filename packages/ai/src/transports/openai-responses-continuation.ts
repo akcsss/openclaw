@@ -822,6 +822,11 @@ function persistentTransitionIndex(
 
 export class PersistentResponsesTurn {
   #compacted = false;
+  #toolResultRounds: readonly number[] = [];
+
+  get committedToolResultRounds(): readonly number[] | undefined {
+    return this.#compacted ? undefined : this.#toolResultRounds;
+  }
   #transitionIndex?: number;
   readonly reasoning: { effort?: never; experimental: { persistent: { deadline: "24h" } } } = {
     experimental: { persistent: { deadline: "24h" } },
@@ -970,6 +975,10 @@ export class PersistentResponsesTurn {
       request: previous ? wire : undefined,
       commit: (response: ContinuationResponse) => {
         this.#identity = identity;
+        const rounds = this.committedToolResultRounds ?? [];
+        const count =
+          params.request.input?.filter((item) => item.type === "function_call_output").length ?? 0;
+        this.#toolResultRounds = count > (rounds.at(-1) ?? 0) ? [...rounds, count] : rounds;
         this.#compacted = false;
         this.#previous = recordResponsesContinuationState(previous, params.request, response, true);
         const stored = params.request.store === true && response.store === true;

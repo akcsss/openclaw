@@ -160,9 +160,9 @@ export function createWindowsTextFileDecoder(params: {
   platform?: NodeJS.Platform;
   windowsEncoding?: string | null;
 }): TextDecoder {
-  const [first, second] = params.prefix;
-  if ((first === 0xff && second === 0xfe) || (first === 0xfe && second === 0xff)) {
-    return new TextDecoder(first === 0xff ? "utf-16le" : "utf-16be");
+  const utf16 = utf16BomEncoding(params.prefix);
+  if (utf16) {
+    return new TextDecoder(utf16);
   }
   if ((params.platform ?? process.platform) !== "win32") {
     return new TextDecoder("utf-8", { ignoreBOM: true });
@@ -183,11 +183,12 @@ export function createWindowsTextFileDecoder(params: {
   }
 }
 
-function decodeUtf16BomBuffer(buffer: Buffer): string | undefined {
+export function utf16BomEncoding(buffer: Buffer): "utf-16le" | "utf-16be" | undefined {
   const [first, second] = buffer;
-  return (first === 0xff && second === 0xfe) || (first === 0xfe && second === 0xff)
-    ? new TextDecoder(first === 0xff ? "utf-16le" : "utf-16be").decode(buffer)
-    : undefined;
+  if (first === 0xff && second === 0xfe) {
+    return "utf-16le";
+  }
+  return first === 0xfe && second === 0xff ? "utf-16be" : undefined;
 }
 
 function decodeWindowsBufferWithFallback(params: {
@@ -200,9 +201,9 @@ function decodeWindowsBufferWithFallback(params: {
     return params.buffer.toString("utf8");
   }
 
-  const utf16 = decodeUtf16BomBuffer(params.buffer);
-  if (utf16 !== undefined) {
-    return utf16;
+  const utf16 = utf16BomEncoding(params.buffer);
+  if (utf16) {
+    return new TextDecoder(utf16).decode(params.buffer);
   }
 
   const utf8 = decodeStrictUtf8(params.buffer);

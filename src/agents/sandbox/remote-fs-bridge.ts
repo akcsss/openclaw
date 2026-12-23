@@ -6,7 +6,6 @@ import {
 import { parseDirectoryEntries, type DirectoryEntry } from "../../infra/directory-entries.js";
 import { FsSafeError } from "../../infra/fs-safe.js";
 import { assertNotOpenClawIdKey, omitOpenClawIdKeys } from "../openclaw-id-key-path.js";
-import { hasNonTextHeader } from "../sessions/tools/read-attachment.js";
 import type {
   SandboxBackendCommandParams,
   SandboxBackendCommandResult,
@@ -112,8 +111,8 @@ class RemoteShellSandboxFsBridge implements SandboxFsBridge {
     return (await this.readFileWithSource(params)).data;
   }
 
-  async readFileWithContentLimit(
-    params: Parameters<NonNullable<SandboxFsBridge["readFileWithContentLimit"]>>[0],
+  async readFileWithNonTextLimit(
+    params: Parameters<NonNullable<SandboxFsBridge["readFileWithNonTextLimit"]>>[0],
   ): Promise<Buffer> {
     const { limitBytes, maxBytes } = params;
     if (!Number.isSafeInteger(limitBytes) || limitBytes < 0) {
@@ -122,7 +121,7 @@ class RemoteShellSandboxFsBridge implements SandboxFsBridge {
     if (maxBytes !== undefined && maxBytes <= limitBytes) {
       return this.readFile(params);
     }
-    if (params.appliesTo !== hasNonTextHeader || limitBytes === 0) {
+    if (limitBytes === 0) {
       return this.readFile({ ...params, maxBytes: limitBytes });
     }
     return (await this.readFileWithSource(params, limitBytes)).data;

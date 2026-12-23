@@ -4,7 +4,7 @@ import {
   normalizeStringEntries,
   uniqueValues,
 } from "@openclaw/normalization-core/string-normalization";
-import type { AnyAgentTool } from "../agents/tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "../agents/tools/common.js";
 import { registerContextEngineInRegistry } from "../context-engine/registry.js";
 import { DecisionProviderHost } from "../decisions/provider-host.js";
 import type { InternalHookHandler } from "../hooks/internal-hook-types.js";

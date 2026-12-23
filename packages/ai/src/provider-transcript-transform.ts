@@ -1,4 +1,4 @@
-import { AUDIO_OMISSION, toolAudioNotice } from "@openclaw/llm-core/types";
+import { AUDIO_OMISSION, toolMediaNotice } from "@openclaw/llm-core/types";
 import type { AiTransportHost } from "./host.js";
 import { hasMediaPayload } from "./media-payload.js";
 import { transportMedia } from "./provider-types.js";
@@ -82,7 +82,7 @@ export function projectProviderMessages(
             return block;
           }
           const reason = supportsAudio ? invalidAudioReason(block) : AUDIO_OMISSION;
-          return reason ? toolAudioNotice(reason) : block;
+          return reason ? toolMediaNotice(reason) : block;
         }),
       };
     }

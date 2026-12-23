@@ -20,7 +20,10 @@ export type BridgeOptions = Omit<
 > & {
   signal?: AbortSignal;
 };
-export function createBridge(tools: AnyAgentTool[], options: BridgeOptions = {}) {
+export function createBridge(
+  tools: Parameters<typeof createCodexDynamicToolBridge>[0]["tools"],
+  options: BridgeOptions = {},
+) {
   return createCodexDynamicToolBridge({ tools, signal: new AbortController().signal, ...options });
 }
 export function createTool(name: string, overrides: Partial<AnyAgentTool> = {}): AnyAgentTool {

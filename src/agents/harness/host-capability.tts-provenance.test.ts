@@ -2,7 +2,7 @@ import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetAgentRunRegistryForTest } from "../../infra/agent-run-registry.js";
 import { resolveCodexTtsProvenanceTransfer } from "../../plugin-sdk/codex-mcp-projection.js";
-import type { AnyAgentTool } from "../tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "../tools/common.js";
 import { getCoreTtsAttemptResultMediaUrls } from "../tools/tts-tool-result-provenance.js";
 import { createAdmittedHostCapabilityTestFixture } from "./host-capability.test-support.js";
 

@@ -1,9 +1,16 @@
+import { resolveTurnToolSurface as resolveRuntimeTurnToolSurface } from "../agents/agent-tools.turn-authority.js";
+import { standardAgentTool } from "../agents/standard-agent-tool.js";
 export {
   gateAgentToolExecution,
   markAgentToolExecutionUnavailable,
 } from "../agents/agent-tool-availability.js";
 export { copyAgentToolMetadata } from "../agents/agent-tool-metadata.js";
-export { resolveTurnToolSurface } from "../agents/agent-tools.turn-authority.js";
+function standardResolveTurnToolSurface(
+  params: Parameters<typeof resolveRuntimeTurnToolSurface>[0],
+) {
+  const surface = resolveRuntimeTurnToolSurface(params);
+  return { ...surface, tools: surface.tools.map(standardAgentTool) };
+}
 export { setHostToolFactoryForTest } from "./test-helpers/agents/host-tool-factory.js";
 export {
   AUTH_PROFILE_RUNTIME_CONTRACT,
@@ -72,3 +79,5 @@ export {
 export { createReadToolDefinition } from "../agents/sessions/tools/read.js";
 export { createSubscribedSessionHarness } from "../agents/embedded-agent-subscribe.e2e-harness.js";
 export { createAssistantOutput } from "../../packages/ai/src/transports/assistant-output.js";
+
+export { standardResolveTurnToolSurface as resolveTurnToolSurface };

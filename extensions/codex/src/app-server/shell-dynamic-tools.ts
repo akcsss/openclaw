@@ -1,3 +1,4 @@
+import type { runAgentHarnessToolInvocation } from "openclaw/plugin-sdk/agent-harness-tool-runtime";
 import {
   pinExecToolTarget,
   retargetProcessFollowUp,
@@ -8,9 +9,9 @@ import type { CodexRunAttemptParams } from "./attempt-params.js";
 import type { CodexPluginConfig } from "./config.js";
 import { normalizeCodexDynamicToolName } from "./dynamic-tool-profile.js";
 
-type OpenClawCodingToolsFactory =
-  (typeof import("openclaw/plugin-sdk/agent-harness"))["createOpenClawCodingToolsAsync"];
-type OpenClawDynamicTool = Awaited<ReturnType<OpenClawCodingToolsFactory>>[number];
+export type OpenClawDynamicTool = NonNullable<
+  Parameters<typeof runAgentHarnessToolInvocation>[0]["tool"]
+>;
 
 export const CODEX_NODE_EXEC_DYNAMIC_TOOL_NAME = "node_exec";
 export const CODEX_GATEWAY_EXEC_DYNAMIC_TOOL_NAME = "gateway_exec";

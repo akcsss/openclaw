@@ -93,7 +93,12 @@ function completionTurn(sourceTool: string): ToolOptions {
 }
 const userTurn = { ...session, runId: "run-user", senderId: "owner", senderIsOwner: true };
 
-function surface(tools: ReturnType<typeof createOpenClawCodingTools>) {
+function surface(
+  tools: Pick<
+    ReturnType<typeof createOpenClawCodingTools>[number],
+    "name" | "description" | "parameters"
+  >[],
+) {
   return tools.map((tool) =>
     JSON.stringify({ name: tool.name, description: tool.description, parameters: tool.parameters }),
   );
@@ -1126,7 +1131,10 @@ it.each([
       modelId: "claude-test",
       participationCeiling: authority.participationCeiling,
     };
-    const compact = (tools: ReturnType<typeof createOpenClawCodingTools>, guest: boolean) => {
+    const compact = (
+      tools: ReturnType<typeof createOpenClawCodingToolsInternal>,
+      guest: boolean,
+    ) => {
       const runtime = createAgentHarnessToolSurfaceRuntimeCore(
         {
           config: codeModeConfig,

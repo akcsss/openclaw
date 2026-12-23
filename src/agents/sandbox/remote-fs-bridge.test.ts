@@ -5,7 +5,6 @@ import { createDeferred } from "../../../test/helpers/promise.js";
 import { useAutoCleanupTempDirTracker } from "../../../test/helpers/temp-dir.js";
 import { createSandboxedReadTool, createSandboxedWriteTool } from "../agent-tools.read.js";
 import { createCoreCodingTools } from "../core-coding-tools.js";
-import { hasNonTextHeader } from "../sessions/tools/read-attachment.js";
 import { resolveSandboxFileMutationQueueKey } from "./file-mutation-identity.js";
 import { createSandbox } from "./fs-bridge.test-helpers.js";
 import {
@@ -485,16 +484,23 @@ describe.runIf(process.platform === "linux")("remote sandbox fs bridge (GNU shel
   it("limits non-text guest reads without relaxing hard caps or reopening the target", async () => {
     const { bridge, put, calls } = await createFixture();
     const read = (maxBytes?: number) =>
-      bridge.readFileWithContentLimit!({
+      bridge.readFileWithNonTextLimit!({
         filePath: "notes.bin",
         limitBytes: 5,
         maxBytes,
-        appliesTo: hasNonTextHeader,
       });
     await put("notes.bin", "first line");
     await expect(read()).resolves.toEqual(Buffer.from("first line"));
     expect(calls.filter((command) => command.args?.[0] === "read")).toHaveLength(1);
     await expect(read(8)).rejects.toMatchObject({ code: "too-large" });
+    const utf16 = Buffer.from("\uFEFF😃 text", "utf16le");
+    for (const bytes of [utf16, Buffer.from(utf16).swap16()]) {
+      await put("notes.bin", bytes);
+      await expect(read()).resolves.toEqual(bytes);
+      await expect(read(8)).rejects.toMatchObject({ code: "too-large" });
+    }
+    await put("notes.bin", Buffer.from("\uFEFF\0binary", "utf16le"));
+    await expect(read()).rejects.toMatchObject({ code: "too-large" });
     await put("notes.bin", Buffer.alloc(10));
     await expect(read()).rejects.toMatchObject({ code: "too-large" });
   });

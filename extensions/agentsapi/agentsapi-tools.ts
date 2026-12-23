@@ -30,7 +30,6 @@ import {
   sanitizeToolResult,
   type AgentHarnessAttemptParamsV2,
   type AgentHarnessAttemptResult,
-  type AnyAgentTool,
 } from "openclaw/plugin-sdk/agent-harness-runtime";
 import {
   createAgentHarnessToolExecutionBoundaryRegistry,
@@ -56,6 +55,7 @@ import {
 } from "openclaw/plugin-sdk/text-utility-runtime";
 import { textResult } from "openclaw/plugin-sdk/tool-results";
 import type { AgentsApiFunctionCall, AgentsApiFunctionResult } from "./agentsapi-client.js";
+import type { NativeToolResult } from "./agentsapi-transcript.js";
 import { recordAgentsApiToolTranscript } from "./agentsapi-transcript.js";
 
 type ToolDelivery = AgentHarnessMessagingDeliveryFacts &
@@ -323,10 +323,7 @@ export async function buildAgentsApiToolSurface(
           );
         }
       };
-      const finishPresentation = (
-        result: Awaited<ReturnType<AnyAgentTool["execute"]>>,
-        isError: boolean,
-      ) => {
+      const finishPresentation = (result: NativeToolResult, isError: boolean) => {
         if (resultObserved) {
           return;
         }
@@ -402,7 +399,7 @@ export async function buildAgentsApiToolSurface(
       };
       const { transcriptResult, ...nativeResult } = await runAgentHarnessToolInvocation<
         AgentsApiFunctionResult & {
-          transcriptResult: Awaited<ReturnType<AnyAgentTool["execute"]>>;
+          transcriptResult: NativeToolResult;
         }
       >({
         tool: entry?.tool,

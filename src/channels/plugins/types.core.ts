@@ -1,5 +1,8 @@
 import type { TSchema } from "typebox";
-import type { AgentTool, StandardAgentToolResult } from "../../../packages/agent-core/src/types.js";
+import type {
+  StandardAgentTool,
+  StandardAgentToolResult,
+} from "../../../packages/agent-core/src/types.js";
 import type {
   GatewayClientMode,
   GatewayClientName,
@@ -38,7 +41,7 @@ export type { ChannelSetupInput } from "./setup-input.js";
 
 export type ChannelOutboundTargetMode = "explicit" | "implicit" | "heartbeat";
 
-export type ChannelAgentTool = AgentTool;
+export type ChannelAgentTool = StandardAgentTool;
 
 export type ChannelAgentToolFactory = (params: { cfg?: OpenClawConfig }) => ChannelAgentTool[];
 

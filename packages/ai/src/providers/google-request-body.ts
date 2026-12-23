@@ -27,6 +27,7 @@ function googleAudioParts(
 ) {
   const parts = new Map<object, GoogleAudioSlot>();
   const groups = new Map<string, GoogleAudioSlot & { count: number }>();
+  let mixedOwners = false;
   const turns = Array.isArray(request.contents) ? request.contents : [];
   for (const turn of turns) {
     if (!isRecord(turn) || turn.role !== "user" || !Array.isArray(turn.parts)) {
@@ -57,12 +58,28 @@ function googleAudioParts(
       } else {
         group.count++;
         if (group.owner !== owner || group.mimeType !== mimeType) {
+          mixedOwners = true;
           group.owner = undefined;
         }
       }
     }
   }
-  return { parts, groups };
+  return { parts, groups, mixedOwners };
+}
+
+function captureGoogleContentsLayout(contents: unknown) {
+  const dataIds = new Map<string, string>();
+  const layout = (turns: unknown) =>
+    JSON.stringify(turns, (key, value: unknown) => {
+      if (key !== "data" || typeof value !== "string") {
+        return value;
+      }
+      const id = dataIds.get(value) ?? String(dataIds.size);
+      dataIds.set(value, id);
+      return id;
+    });
+  const original = layout(contents);
+  return (replacement: unknown) => layout(replacement) === original;
 }
 
 export function captureGoogleAudioSlots(
@@ -71,11 +88,24 @@ export function captureGoogleAudioSlots(
   toolAudio: WeakSet<object>,
 ) {
   const before = googleAudioParts(request, historicalAudio, toolAudio);
+  const unchanged = before.mixedOwners ? captureGoogleContentsLayout(request.contents) : undefined;
   return (replacement: GoogleGenerateContentRequest) => {
     if (!before.parts.size) {
       return;
     }
     const after = googleAudioParts(replacement);
+    if (
+      unchanged &&
+      before.parts.size === after.parts.size &&
+      [...after.parts.keys()].every((part) => !before.parts.has(part)) &&
+      unchanged(replacement.contents)
+    ) {
+      const slots = before.parts.values();
+      for (const part of after.parts.keys()) {
+        slots.next().value?.owner?.add(part);
+      }
+      return;
+    }
     for (const [part, { data, mimeType }] of after.parts) {
       const original = before.parts.get(part);
       if (original) {

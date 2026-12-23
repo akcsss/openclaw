@@ -138,6 +138,7 @@ function responsesInputOptions(
     (options?.replayResponsesItemIds ?? policyAllowsReplayIds);
   return {
     providerInput: options?.[PROVIDER_MODEL_INPUT],
+    committedToolResultRounds: options?.persistentReasoning?.committedToolResultRounds,
     includeSystemPrompt: !payloadPolicy.usesInstructionsField,
     replayResponsesItemIds,
     authProfileId: options?.authProfileId,

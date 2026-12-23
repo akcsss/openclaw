@@ -2,7 +2,7 @@ import "./server-startup-module-mocks.test-support.js";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AnyAgentTool } from "../agents/tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "../agents/tools/common.js";
 import { createTranscriptsTool } from "../agents/tools/transcripts-tool.js";
 import { clearRuntimeConfigSnapshot } from "../config/io.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";

@@ -61,6 +61,7 @@ import {
 import { resolvePermittedOperatorCyberAccessPrograms } from "../operator-access-program.js";
 import { throwAgentRunRestartAbortReason } from "../run-termination.js";
 import { resolveEffectiveSessionReadOnly } from "../session-permission-exec-mode.js";
+import { standardAgentTool } from "../standard-agent-tool.js";
 import { readToolExecutionRefusal } from "../tool-effect-receipt.js";
 import { createRuntimeToolMatcher } from "../tool-policy-match.js";
 import { promptToolsAllowRestrictsTools } from "../tool-policy-scope.js";
@@ -77,7 +78,7 @@ import {
   transferCoreTtsToolResultProvenance,
 } from "../tools/tts-tool-result-provenance.js";
 import { createGatewayApprovalBroker } from "./gateway-approval-broker.js";
-import { bindHostToolSurface } from "./host-bound-tool.js";
+import { bindHostToolSurface, createHarnessToolBinder } from "./host-bound-tool.js";
 import type { AgentHarnessHostCapabilityParams } from "./host-capability-internal.types.js";
 import type {
   AgentHarnessHostCapabilities,
@@ -571,7 +572,7 @@ export function createAgentHarnessHostCapabilities(params: AgentHarnessHostCapab
           readToolExecutionRefusal(result) !== undefined || isToolResultError(result),
         );
       },
-    );
+    ).map(standardAgentTool);
     for (const tool of tools) {
       if (tool.name === "exec" || tool.name === "process") {
         scheduledToolSources.set(tool, { targetTool: tool.name, execute: tool.execute });
@@ -644,7 +645,9 @@ export function createAgentHarnessHostCapabilities(params: AgentHarnessHostCapab
       assertActive();
       return buildActiveNodeContextText(requesterProfileId);
     },
-    bindToolSurface: (tools, options) => bindTools(tools, options, () => {}),
+    bindToolSurface: createHarnessToolBinder((tools, options) =>
+      bindTools(tools, options, () => {}),
+    ),
     /** @deprecated Await createToolSurfaceAsync for worker-backed tool construction. Supported through 2026-12-31. Removal in the first January 2027 stable release. */
     createToolSurface: (options, bindingOptions) => {
       warnPluginSdkDeprecation({

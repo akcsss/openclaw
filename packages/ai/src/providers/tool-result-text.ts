@@ -1,5 +1,5 @@
 import type { ToolCall } from "@openclaw/llm-core";
-import { isToolAudioNotice } from "@openclaw/llm-core/types";
+import { isToolMediaNotice } from "@openclaw/llm-core/types";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { truncateUtf16Safe } from "@openclaw/normalization-core/utf16-slice";
 import { hasMediaPayload } from "../media-payload.js";
@@ -144,6 +144,13 @@ export function extractToolResultText(
   blocks: readonly unknown[],
   options?: { includeStructured?: boolean },
 ): string {
+  return projectToolResultText(blocks, options).text;
+}
+
+export function projectToolResultText(
+  blocks: readonly unknown[],
+  options?: { includeStructured?: boolean },
+) {
   const explicitTexts: string[] = [];
   let hasToolText = false;
   const structuredBlocks: object[] = [];
@@ -155,14 +162,14 @@ export function extractToolResultText(
       const text = extractToolResultBlockText(block);
       if (text) {
         explicitTexts.push(text);
-        hasToolText ||= !isToolAudioNotice(block);
+        hasToolText ||= !isToolMediaNotice(block);
       }
     } else {
       structuredBlocks.push(block);
     }
   }
   if (hasToolText && !options?.includeStructured) {
-    return explicitTexts.join("\n");
+    return { text: explicitTexts.join("\n"), structuredText: "" };
   }
   const structuredTexts: string[] = [];
   for (const block of structuredBlocks) {
@@ -171,13 +178,11 @@ export function extractToolResultText(
       structuredTexts.push(text);
     }
   }
-  if (explicitTexts.length > 0) {
-    if (structuredTexts.length > 0) {
-      explicitTexts.push(truncateStructuredToolText(structuredTexts.join("\n")));
-    }
-    return explicitTexts.join("\n");
+  const structuredText = truncateStructuredToolText(structuredTexts.join("\n"));
+  if (structuredText) {
+    explicitTexts.push(structuredText);
   }
-  return truncateStructuredToolText(structuredTexts.join("\n"));
+  return { text: explicitTexts.join("\n"), structuredText };
 }
 
 export function describeUnsupportedToolResultMedia(

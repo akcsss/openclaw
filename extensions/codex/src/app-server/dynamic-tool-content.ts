@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { type AnyAgentTool, isToolResultError } from "openclaw/plugin-sdk/agent-harness-runtime";
+import { isToolResultError } from "openclaw/plugin-sdk/agent-harness-runtime";
+import type { runAgentHarnessToolInvocation } from "openclaw/plugin-sdk/agent-harness-tool-runtime";
 import { sanitizeInlineImageDataUrl } from "openclaw/plugin-sdk/inline-image-data-url-runtime";
 import { asOptionalRecord, readStringField } from "openclaw/plugin-sdk/string-coerce-runtime";
 import {
@@ -13,7 +14,9 @@ import { failedToolResult } from "./dynamic-tool-response-state.js";
 import { invalidInlineImageText } from "./image-payload-sanitizer.js";
 import type { CodexDynamicToolCallOutputContentItem } from "./protocol.js";
 
-export type NativeToolResult = Awaited<ReturnType<AnyAgentTool["execute"]>>;
+export type NativeToolResult = Parameters<
+  NonNullable<Parameters<typeof runAgentHarnessToolInvocation>[0]["snapshotResult"]>
+>[0];
 
 export function resolveGatewayOnlySkillDirs(
   skills: readonly { name: string; source: string; filePath: string }[],

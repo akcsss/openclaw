@@ -39,6 +39,9 @@ function results(input: ToolResultMessage[]): Result[] {
     ? input
     : input.map(standardToolResult);
 }
+function hasStandardMessage(input: { message: AgentMessage }): input is { message: Message } {
+  return input.message.role !== "toolResult" || isStandardMessage(input.message);
+}
 function event(input: AgentEvent): Event {
   switch (input.type) {
     case "agent_end":
@@ -47,7 +50,7 @@ function event(input: AgentEvent): Event {
       return { ...input, toolResults: results(input.toolResults) };
     case "message_start":
     case "message_end":
-      return { ...input, message: message(input.message) };
+      return hasStandardMessage(input) ? input : { ...input, message: message(input.message) };
     default:
       return input;
   }

@@ -6,15 +6,16 @@ import type {
   PluginCodingToolsOptions,
 } from "./agent-tools.options.js";
 import { prepareCodingToolAssemblyAsync } from "./agent-tools.preparation.js";
-import type { AnyAgentTool } from "./agent-tools.types.js";
 import { prepareConversationCapabilityProfile } from "./conversation-capability-profile.js";
 import { prepareSessionToolListingClientCaps } from "./openclaw-tools.client-caps.js";
 import type { prepareCoreToolPolicy } from "./prepared-tool-surface.js";
+import { standardAgentTool } from "./standard-agent-tool.js";
 import {
   withPreparedToolConstruction,
   type ToolConstructionPreparationOptions,
 } from "./tool-construction-preparation.js";
 import type { ToolPolicyFilterEvent } from "./tool-policy-pipeline.js";
+import type { AnyAgentTool, StandardAnyAgentTool } from "./tools/common.js";
 
 export async function createOpenClawCodingToolsInternalAsync(
   options?: InternalCodingToolsOptions,
@@ -61,12 +62,12 @@ export async function createOpenClawCodingToolsInternalAsync(
 
 export function createOpenClawCodingToolsAsync(
   options?: PluginCodingToolsOptions,
-): Promise<AnyAgentTool[]> {
+): Promise<StandardAnyAgentTool[]> {
   return createOpenClawCodingToolsInternalAsync({
     ...options,
     unverifiedExecutionPolicy: true,
     readDelegationConfig: undefined,
     sessionEventSteerEligible: undefined,
     sessionEventSteerNarrowed: undefined,
-  });
+  }).then((tools) => tools.map(standardAgentTool));
 }

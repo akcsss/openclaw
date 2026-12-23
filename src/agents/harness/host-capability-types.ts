@@ -4,7 +4,7 @@ import type {
   ApprovalTerminalReason,
 } from "../../../packages/gateway-protocol/src/schema/approvals.js";
 import type { ImageContent } from "../../../packages/llm-core/src/types.js";
-import type { AnyAgentTool } from "../tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "../tools/common.js";
 
 export type AgentHarnessContextMedia = {
   text?: string;

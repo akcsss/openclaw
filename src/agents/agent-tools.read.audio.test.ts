@@ -74,7 +74,12 @@ it.each([false, undefined])(
   async (support) => {
     await writeFile(join(root, "clip.wav"), wav());
     expect((await read("clip.wav", support)).content).toEqual([
-      { type: "text", text: expect.stringContaining("does not support audio input") },
+      {
+        type: "text",
+        text: expect.stringContaining(
+          "Choose a model and connection that accept audio, then read the file again.",
+        ),
+      },
     ]);
   },
 );
@@ -177,8 +182,19 @@ it("pages large mounted text by content without accepting oversized audio", asyn
   const tool = createSandboxedReadTool({ root: "/workspace", bridge, modelHasAudio: true });
   const file = join(root, "notes.bin");
   await writeFile(file, "first line\nsecond line\n" + "x".repeat(MAX_AUDIO_BYTES));
-  const page = await tool.execute("page", { path: "/workspace/notes.bin", offset: 2, limit: 1 });
-  expect(page.content[0]).toMatchObject({ text: expect.stringContaining("second line") });
+  const readPage = () =>
+    tool.execute("page", { path: "/workspace/notes.bin", offset: 2, limit: 1 });
+  expect((await readPage()).content[0]).toMatchObject({
+    text: expect.stringContaining("second line"),
+  });
+  const utf16 = Buffer.alloc(MAX_AUDIO_BYTES + 2, "x", "utf16le");
+  utf16.write("\uFEFFfirst line\n雪😃 second line\n", "utf16le");
+  for (const bytes of [utf16, Buffer.from(utf16).swap16()]) {
+    await writeFile(file, bytes);
+    expect((await readPage()).content[0]).toMatchObject({
+      text: expect.stringContaining("雪😃 second line"),
+    });
+  }
   await writeFile(file, wav());
   await truncate(file, MAX_AUDIO_BYTES + 1);
   expect((await tool.execute("audio", { path: "/workspace/notes.bin" })).content).toEqual([

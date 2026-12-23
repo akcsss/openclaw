@@ -315,7 +315,7 @@ describe("guest session rename through the agent catalog", () => {
                 expect(sessionToolsEntry(TARGET)?.label).toBeUndefined();
               }
               if (name === "default") {
-                const absent = (tools: ReturnType<typeof createOpenClawCodingTools>) =>
+                const absent = (tools: readonly { name: string }[]) =>
                   expect(tools.some((tool) => tool.name === "sessions")).toBe(false);
                 absent(
                   (

@@ -5,7 +5,7 @@ import type { ProviderFailoverReason } from "../agents/failover/signal.js";
 import type { ModelCatalogEntry } from "../agents/model-catalog.types.js";
 import type { ProviderModelProfilePolicy } from "../agents/model-profile.types.js";
 import type { ProviderSystemPromptContribution } from "../agents/system-prompt-contribution.js";
-import type { AnyAgentTool } from "../agents/tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "../agents/tools/common.js";
 import type { ModelProviderConfig } from "../config/types.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import type { ProviderUsageSnapshot } from "../infra/provider-usage.types.js";

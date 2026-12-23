@@ -21,9 +21,10 @@ import type { EmbeddedRunAttemptResult } from "../../../agents/embedded-agent-ru
 import { createUsageAccumulator } from "../../../agents/embedded-agent-runner/usage-accumulator.js";
 import { createAdmittedHostCapabilityTestFixture } from "../../../agents/harness/host-capability.test-support.js";
 import type { AgentToolResult } from "../../../agents/runtime/index.js";
+import { standardAgentTool } from "../../../agents/standard-agent-tool.js";
 import type { ToolErrorSummary } from "../../../agents/tool-error-summary.js";
 import { setToolTerminalPresentation } from "../../../agents/tool-terminal-presentation.js";
-import type { AnyAgentTool } from "../../../agents/tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "../../../agents/tools/common.js";
 import { getCoreTtsAttemptResultMediaUrls } from "../../../agents/tools/tts-tool-result-provenance.js";
 import { getReplyPayloadMetadata } from "../../../auto-reply/reply-payload.js";
 import {
@@ -69,7 +70,7 @@ export function createProcessPollDeliveryContract(sessionId: string) {
     enqueueSystemEventWithReceipt("exec completed", { sessionKey, contextKey: sessionId })!,
   );
   return {
-    tool: createProcessTool(owner),
+    tool: standardAgentTool(createProcessTool(owner)),
     pollArguments: { action: "poll", sessionId },
     pendingNotifications: () => peekSystemEventEntries(sessionKey).map((event) => event.text),
     close: () => {
@@ -112,14 +113,16 @@ export function createRequiredExecRuntimeContract() {
     };
   });
   return {
-    tool: createExecTool({
-      host: "gateway",
-      security: "full",
-      ask: "off",
-      bypassHostApprovalFloors: true,
-      allowBackground: true,
-      notifyOnExit: false,
-    }),
+    tool: standardAgentTool(
+      createExecTool({
+        host: "gateway",
+        security: "full",
+        ask: "off",
+        bypassHostApprovalFloors: true,
+        allowBackground: true,
+        notifyOnExit: false,
+      }),
+    ),
     started: started.promise,
     finish,
     spawn,
@@ -139,7 +142,7 @@ export function textToolResult(
 
 type ContractToolParams = {
   name: string;
-  result: ToolResult;
+  result: OpenClawAgentToolResult;
 };
 
 function createContractTool(
@@ -152,7 +155,7 @@ function createContractTool(
     description: label,
     parameters: {},
     execute: vi.fn(async () => params.result),
-  } as AnyAgentTool;
+  };
 }
 
 export function createTerminalPresentationContractTool(

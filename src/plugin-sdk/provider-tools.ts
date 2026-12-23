@@ -162,9 +162,9 @@ const normalizeOpenAIParameters = memoizeFrozenPlainDataProjection((schema: obje
   normalizeOpenAIStrictCompatSchema(schema),
 );
 
-export function normalizeOpenAIToolSchemas(
-  ctx: ProviderNormalizeToolSchemasContext,
-): AnyAgentTool[] {
+export function normalizeOpenAIToolSchemas<
+  T extends Pick<AnyAgentTool, "name" | "parameters"> = AnyAgentTool,
+>(ctx: Omit<ProviderNormalizeToolSchemasContext, "tools"> & { tools: T[] }): T[] {
   if (!shouldApplyOpenAIToolCompat(ctx)) {
     return ctx.tools;
   }
@@ -183,7 +183,9 @@ export function normalizeOpenAIToolSchemas(
   });
 }
 
-function shouldApplyOpenAIToolCompat(ctx: ProviderNormalizeToolSchemasContext): boolean {
+function shouldApplyOpenAIToolCompat(
+  ctx: Omit<ProviderNormalizeToolSchemasContext, "tools">,
+): boolean {
   const provider = (ctx.model?.provider ?? ctx.provider ?? "").trim().toLowerCase();
   const api = (ctx.model?.api ?? ctx.modelApi ?? "").trim().toLowerCase();
   const baseUrl = (ctx.model?.baseUrl ?? "").trim().toLowerCase();

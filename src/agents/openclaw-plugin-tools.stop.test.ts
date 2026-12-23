@@ -10,7 +10,7 @@ import { setPluginRuntimeLoadContext } from "../plugins/runtime/load-context.js"
 import { createPluginRecord } from "../plugins/status.test-helpers.js";
 import { resolveOpenClawPluginToolsForOptions } from "./openclaw-plugin-tools.js";
 import { createOperationalRunInstanceRef } from "./operational-run-instance.js";
-import type { AnyAgentTool } from "./tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "./tools/common.js";
 import { withGatewayToolCallerIdentity } from "./tools/gateway-caller-context.js";
 
 it("Stop on the run reaches a started plugin tool's invocation check", async () => {

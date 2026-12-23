@@ -11,11 +11,37 @@ import {
 import { wrapToolWithAbortSignal } from "../agent-tools.abort.js";
 import { rewrapToolWithBeforeToolCallHook } from "../agent-tools.before-tool-call.js";
 import type { BeforeToolCallMetadataScope } from "../before-tool-call-metadata.js";
+import { standardAgentTool } from "../standard-agent-tool.js";
 import { markToolExecutionNotStarted as registerTrustedToolNoStartError } from "../tool-effect-receipt.js";
 import type { AnyAgentTool } from "../tools/common.js";
 import { wrapToolWithGatewayCallerIdentity } from "../tools/gateway-caller-context.js";
 import type { AgentWorkspaceReadiness } from "../workspace-readiness.js";
+import type { AgentHarnessHostCapabilities } from "./host-capability-types.js";
 import { isWorkspaceTool } from "./host-capability-workspace.js";
+
+type NativeToolBinder = (
+  tools: AnyAgentTool[],
+  options?: Readonly<{ cwd?: string }>,
+) => AnyAgentTool[];
+const nativeToolBinders = new WeakMap<
+  AgentHarnessHostCapabilities["bindToolSurface"],
+  NativeToolBinder
+>();
+
+export function createHarnessToolBinder(bind: NativeToolBinder) {
+  const project = (tools: AnyAgentTool[], options?: Readonly<{ cwd?: string }>) =>
+    bind(tools, options).map(standardAgentTool);
+  nativeToolBinders.set(project, bind);
+  return project;
+}
+
+export function bindNativeToolSurface(
+  host: Pick<AgentHarnessHostCapabilities, "bindToolSurface">,
+  tools: AnyAgentTool[],
+) {
+  const bind = nativeToolBinders.get(host.bindToolSurface);
+  return bind ? bind(tools) : host.bindToolSurface(tools.map(standardAgentTool));
+}
 
 export function bindHostToolSurface(
   tools: AnyAgentTool[],

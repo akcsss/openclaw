@@ -1,18 +1,16 @@
 import { classifyAttachmentBytes } from "@openclaw/media-core/attachment-classify";
+import { utf16BomEncoding } from "../../../infra/windows-encoding.js";
 
 export function hasTextHeader(buffer: Buffer): boolean {
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, 4096), {
+    const encoding = utf16BomEncoding(buffer) ?? "utf-8";
+    const text = new TextDecoder(encoding, { fatal: true }).decode(buffer.subarray(0, 4096), {
       stream: true,
     });
     return !/(?![\t\r\n])\p{Cc}/u.test(text);
   } catch {
     return false;
   }
-}
-
-export function hasNonTextHeader(prefix: Buffer): boolean {
-  return !hasTextHeader(prefix);
 }
 
 export async function classifyReadAttachment(buffer: Buffer) {

@@ -16,6 +16,7 @@ export type {
   SandboxBackendWorkdirResolver,
   SandboxBackendWorkdirValidator,
 } from "../agents/sandbox/backend.js";
+export { hasTextHeader as hasSandboxTextHeader } from "../agents/sessions/tools/read-attachment.js";
 export type { RemoteShellSandboxHandle } from "../agents/sandbox/remote-fs-bridge.js";
 export type {
   RunSshSandboxCommandParams,

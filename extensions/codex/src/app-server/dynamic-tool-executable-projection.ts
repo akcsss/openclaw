@@ -1,7 +1,6 @@
 import {
   isToolWrappedWithBeforeToolCallHook,
   setBeforeToolCallDiagnosticsEnabled,
-  type AnyAgentTool,
   wrapToolWithBeforeToolCallHook,
 } from "openclaw/plugin-sdk/agent-harness-runtime";
 import {
@@ -9,6 +8,7 @@ import {
   type CodexDynamicToolSchemaQuarantine,
   type ProjectedCodexDynamicTool,
 } from "./dynamic-tool-catalog.js";
+import type { OpenClawDynamicTool as AnyAgentTool } from "./shell-dynamic-tools.js";
 
 export type CodexDynamicToolHookContextBase = NonNullable<
   Parameters<typeof wrapToolWithBeforeToolCallHook>[1]

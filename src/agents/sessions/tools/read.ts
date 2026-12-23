@@ -622,7 +622,7 @@ function createReadToolDefinitionInternal(
                 content = [
                   {
                     type: "text",
-                    text: `Audio omitted [${mime}]. The current model does not support audio input.`,
+                    text: `Audio omitted [${mime}]. This connection does not support audio input for the selected model. Choose a model and connection that accept audio, then read the file again.`,
                   },
                 ];
               } else if (audioTooLarge || buffer.length > MAX_AUDIO_BYTES) {

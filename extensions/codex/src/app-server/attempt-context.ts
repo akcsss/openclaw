@@ -7,7 +7,6 @@ import {
   embeddedAgentLog,
   prepareWatchedSessionsHarnessContext,
   type AgentMessage,
-  type AnyAgentTool,
   type ContextEngineProjection,
   type EmbeddedContextFile,
 } from "openclaw/plugin-sdk/agent-harness-runtime";
@@ -44,6 +43,7 @@ import {
   readCodexMirroredSessionHistoryMessages,
   type CodexMirroredSessionHistoryTarget,
 } from "./session-history.js";
+import type { OpenClawDynamicTool as AnyAgentTool } from "./shell-dynamic-tools.js";
 import type { PreparedCodexThreadPrompt } from "./thread-configuration-options.js";
 import {
   buildContextEngineBinding,

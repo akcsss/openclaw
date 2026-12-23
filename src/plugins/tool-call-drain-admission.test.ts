@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { createRuntimePluginWork } from "../agents/runtime-plugin-work.js";
-import type { AnyAgentTool } from "../agents/tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "../agents/tools/common.js";
 import { createOwnedInstance } from "./plugin-instance.test-support.js";
 import { PluginInvocationScope } from "./plugin-invocation-scope.js";
 import { markPluginRegistryActive, markPluginRegistryRetired } from "./registry-lifecycle.js";

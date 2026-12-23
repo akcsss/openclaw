@@ -581,6 +581,8 @@ export async function runEmbeddedAttemptPromptPhase(
               }),
             }
           : {}),
+        committedToolResultRounds: () =>
+          getProviderPromptState(attempt.runId).persistentReasoning?.committedToolResultRounds,
         prepareRequestTokenPressure: (context, foregroundModel) => {
           const pressure = estimateFixedRequest(context);
           // A nested checkpoint also needs pressure, but must not replace the

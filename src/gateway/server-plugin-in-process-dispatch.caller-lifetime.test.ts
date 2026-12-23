@@ -4,7 +4,7 @@ import {
   withSessionMcpCallerAuthority,
 } from "../agents/agent-bundle-mcp-request-context.js";
 import { createAdmittedHostCapabilityTestFixture } from "../agents/harness/host-capability.test-support.js";
-import type { AnyAgentTool } from "../agents/tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "../agents/tools/common.js";
 import { getGatewayToolCallerIdentity } from "../agents/tools/gateway-caller-context.js";
 import { composePreparedOnlySessionSource } from "../config/sessions/session-source-authority.js";
 import { createDeferredCore } from "../shared/deferred.js";

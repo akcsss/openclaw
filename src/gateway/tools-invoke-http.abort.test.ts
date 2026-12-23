@@ -11,7 +11,8 @@ import {
   readAdmittedRunOperatorAuthority,
   type AdmittedRunContext,
 } from "../agents/admitted-run-context.js";
-import type { AnyAgentTool } from "../agents/tools/common.js";
+import { standardAgentTool } from "../agents/standard-agent-tool.js";
+import type { AnyAgentTool, StandardAnyAgentTool } from "../agents/tools/common.js";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
@@ -177,7 +178,7 @@ describe("POST /tools/invoke during plugin replacement", () => {
   afterEach(() => resetPluginRuntimeStateForTest());
 
   // A registered plugin tool, bound exactly as tool resolution binds it.
-  function registerPluginTool(id: string, name: string, execute: AnyAgentTool["execute"]) {
+  function registerPluginTool(id: string, name: string, execute: StandardAnyAgentTool["execute"]) {
     const { builder, createApi } = createOwnershipRegistry(createPluginRuntime());
     const { record, api } = createApi(id, { contracts: { tools: [name] } });
     api.registerTool(() => ({
@@ -194,7 +195,7 @@ describe("POST /tools/invoke during plugin replacement", () => {
       builder.registry,
       entry.factory({}) as AnyAgentTool,
     );
-    return { tool, instance: getPluginInstance(record)! };
+    return { tool: standardAgentTool(tool), instance: getPluginInstance(record)! };
   }
 
   function serveAsProbe(tool: AnyAgentTool) {

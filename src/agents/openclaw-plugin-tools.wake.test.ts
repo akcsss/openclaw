@@ -17,7 +17,7 @@ import { applyCodeModeCatalog, buildCodeModeCatalogPrompt } from "./code-mode.js
 import { prepareConversationCapabilityProfile } from "./conversation-capability-profile.js";
 import { resolveOpenClawPluginToolsForOptions } from "./openclaw-plugin-tools.js";
 import { clearToolSearchCatalog, createToolSearchCatalogRef } from "./tool-search-catalog.js";
-import type { AnyAgentTool } from "./tools/common.js";
+import type { AnyAgentTool, StandardAnyAgentTool } from "./tools/common.js";
 
 const sessionDirs = useSessionStoreTempDirs(afterAll, "openclaw-wake-resolution-");
 
@@ -65,7 +65,7 @@ it.each([false, true])(
       metadataSnapshot: snapshot,
     });
     const api = builder.createApi(record, { config, registrationMode: "full" });
-    const tool = (name: string): AnyAgentTool => ({
+    const tool = (name: string): StandardAnyAgentTool => ({
       name,
       label: name,
       description: name,

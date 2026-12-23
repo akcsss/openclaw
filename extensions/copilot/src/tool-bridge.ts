@@ -500,14 +500,7 @@ function convertOpenClawToolToSdkTool(
     const sanitizedResult = sanitizeToolResult(result);
     const resultIsError = isToolResultError(sanitizedResult);
     const sdkResult = sdk.convertMcpCallToolResult({
-      content: result.content.map((part) =>
-        part.type === "audio"
-          ? {
-              type: "text" as const,
-              text: "[Audio omitted: this tool bridge does not support audio.]",
-            }
-          : part,
-      ),
+      content: result.content,
       isError: resultIsError,
     });
     const resultError = resultIsError ? extractToolErrorMessage(sanitizedResult) : undefined;

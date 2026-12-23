@@ -6,6 +6,7 @@ import {
   queueAgentHarnessMessage,
   resetAgentEventsForTest,
   runBeforeToolCallHook,
+  type AnyAgentTool,
   type EmbeddedRunAttemptParamsV2,
 } from "openclaw/plugin-sdk/agent-harness-runtime";
 import { clearRuntimeAuthProfileStoreSnapshots } from "openclaw/plugin-sdk/agent-runtime";
@@ -42,7 +43,6 @@ import {
   turnStartResult,
 } from "./codex-app-server.test-fixtures.js";
 import * as codexRequirements from "./config-requirements.js";
-import { createCodexDynamicToolBridge } from "./dynamic-tools.js";
 import {
   createCodexTestHostCapabilities,
   getCodexTestToolFactory,
@@ -620,11 +620,7 @@ export function createResumeHarness(
   );
 }
 
-type RuntimeDynamicToolForTest = Parameters<
-  typeof createCodexDynamicToolBridge
->[0]["tools"][number];
-
-export function createRuntimeDynamicTool(name: string): RuntimeDynamicToolForTest {
+export function createRuntimeDynamicTool(name: string): AnyAgentTool {
   return {
     name,
     label: name,

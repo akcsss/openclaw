@@ -9,6 +9,7 @@ import {
   RUNTIME_CONTEXT_HEADER,
   RUNTIME_CONTEXT_FOOTER,
   setRuntimeContextDataRanges,
+  toolMediaNotice,
 } from "@openclaw/llm-core/types";
 import type { AiTransportHost } from "./host.js";
 import { isImageWithMediaPayload } from "./media-payload.js";
@@ -130,7 +131,11 @@ function replaceImagesWithPlaceholder<T extends TextContent | ImageContent | Aud
     const previous = result.at(-1);
     const repeated = previous?.type === "text" && previous.text === placeholder;
     if (isImageWithMediaPayload(block) && !repeated) {
-      result.push({ type: "text", text: placeholder });
+      result.push(
+        placeholder === NON_VISION_TOOL_IMAGE_PLACEHOLDER
+          ? toolMediaNotice(placeholder)
+          : { type: "text", text: placeholder },
+      );
     }
   }
 

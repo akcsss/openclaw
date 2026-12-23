@@ -134,7 +134,10 @@ function finishReplayImageContent(
         return row;
       }
       return row.role === "user"
-        ? { ...row, content: userOrResultContent.filter((block) => block.type !== "audio") }
+        ? {
+            ...row,
+            content: userOrResultContent.filter((block) => block != null && block.type !== "audio"),
+          }
         : { ...row, content: userOrResultContent };
     },
   });

@@ -119,7 +119,7 @@ function realTools(...names: string[]) {
   );
 }
 
-function toolNamed(tools: AnyAgentTool[], name: string) {
+function toolNamed(tools: Awaited<ReturnType<typeof buildTools>>, name: string) {
   const found = tools.find((tool) => tool.name === name);
   return expectDefined(found, `Codex ${name} tool`);
 }
@@ -998,7 +998,7 @@ it("preserves turn taint across exposed Codex writes and edits after a network t
 
   const tools = await buildTools({ sandbox: null as never });
   const tool = (name: string) => toolNamed(tools, name);
-  const write = (surface: AnyAgentTool[], name: string, content: string) =>
+  const write = (surface: Awaited<ReturnType<typeof buildTools>>, name: string, content: string) =>
     toolNamed(surface, "write").execute(`codex-${name}-write`, {
       path: `memory/${name}.md`,
       content,

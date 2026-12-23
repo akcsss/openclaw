@@ -96,13 +96,15 @@ beforeEach(async ({ onTestFinished }) => {
 it("exempts only text on the same mirror handle and preserves hard limits", async () => {
   await fs.writeFile(local("notes.bin"), "first line");
   const read = (maxBytes?: number) =>
-    bridge.readFileWithContentLimit({
+    bridge.readFileWithNonTextLimit({
       filePath: "notes.bin",
       limitBytes: 5,
       maxBytes,
-      appliesTo: (prefix) => !prefix.equals(Buffer.from("first")),
     });
   await expect(read()).resolves.toEqual(Buffer.from("first line"));
+  await expect(
+    bridge.readFileWithNonTextLimit({ filePath: "notes.bin", limitBytes: 0 }),
+  ).rejects.toMatchObject({ cause: { code: "too-large" } });
   await expect(read(8)).rejects.toMatchObject({ cause: { code: "too-large" } });
   await fs.writeFile(local("notes.bin"), Buffer.alloc(10));
   await expect(read()).rejects.toMatchObject({ cause: { code: "too-large" } });

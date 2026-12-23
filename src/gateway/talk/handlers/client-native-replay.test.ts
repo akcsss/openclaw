@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import { readRunExecutionGrant } from "../../../agents/admitted-run-context.js";
 import { createExecTool } from "../../../agents/bash-tools.js";
 import type { EmbeddedAgentRunResult } from "../../../agents/embedded-agent.js";
+import { bindNativeToolSurface } from "../../../agents/harness/host-bound-tool.js";
 import { createAgentHarnessHostCapabilities } from "../../../agents/harness/host-capability.js";
 import { projectEffectiveExecPolicy } from "../../../agents/session-permission-exec-mode.js";
 import { createDeferredCore } from "../../../shared/deferred.js";
@@ -46,7 +47,7 @@ it.runIf(process.platform === "linux")(
           overrides: params.execOverrides,
           permissionPolicy: { mode: readRunExecutionGrant(params)?.permissionMode ?? "read-only" },
         });
-        const [tool] = host.capabilities.bindToolSurface([
+        const [tool] = bindNativeToolSurface(host.capabilities, [
           createExecTool({
             ...policy,
             ...identity,

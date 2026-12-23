@@ -10,6 +10,7 @@ import { createOpenClawCodingTools } from "../agents/agent-tools.js";
 import { createHostWorkspaceWriteTool } from "../agents/agent-tools.read.js";
 import { createExecTool } from "../agents/bash-tools.js";
 import { applyEmbeddedToolGrant } from "../agents/embedded-agent-runner/run/attempt-tool-grant.js";
+import { bindNativeToolSurface } from "../agents/harness/host-bound-tool.js";
 import { createAgentHarnessHostCapabilities } from "../agents/harness/host-capability.js";
 import { projectEffectiveExecPolicy } from "../agents/session-permission-exec-mode.js";
 import { getRuntimeConfig } from "../config/config.js";
@@ -494,7 +495,7 @@ export async function runTalkNativeActionParity(fixture: {
       permissionPolicy: { mode: readRunExecutionGrant(params)?.permissionMode ?? "read-only" },
     });
     marker = path.join(workspaceDir, "voice-parity-effects");
-    const [tool, writeTool] = host.capabilities.bindToolSurface([
+    const [tool, writeTool] = bindNativeToolSurface(host.capabilities, [
       createExecTool({
         ...policy,
         ...execution,

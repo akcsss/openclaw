@@ -10,7 +10,7 @@ import { setPluginRuntimeLoadContext } from "../plugins/runtime/load-context.js"
 import { createPluginRecord } from "../plugins/status.test-helpers.js";
 import type { SkillLibraryAuthoringCapability } from "../skills/library/authoring.js";
 import { resolveOpenClawPluginToolsForOptions } from "./openclaw-plugin-tools.js";
-import type { AnyAgentTool } from "./tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "./tools/common.js";
 
 it.each(["personal", "workspace"] as const)(
   "applies the %s library grant only to plugins that author agent skills",

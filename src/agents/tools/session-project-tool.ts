@@ -9,7 +9,7 @@ import { stringEnum } from "../schema/string-enum.js";
 import { isHomeProjectSession } from "../session-project-guidance.js";
 import { PROJECT_MOVE_HANDOFF_NAME } from "../sessions-yield-context.js";
 import { ToolInputError } from "../tool-input-error.js";
-import type { AnyAgentTool } from "./common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "./common.js";
 import { jsonResult } from "./common.js";
 import {
   getGatewayToolCallerIdentity,

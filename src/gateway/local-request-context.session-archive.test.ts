@@ -6,6 +6,7 @@ import {
   seedSubagentRunForReadTest,
   resetSubagentRegistryForTests,
 } from "../agents/subagents/registry/subagent-registry.test-helpers.js";
+import type { AnyAgentTool } from "../agents/tools/common.js";
 import { withGatewayToolCallerIdentity } from "../agents/tools/gateway-caller-context.js";
 import type { CliDeps } from "../cli/deps.types.js";
 import { setRuntimeConfigSnapshot } from "../config/runtime-snapshot.js";
@@ -39,7 +40,7 @@ const TARGET = "agent:main:dashboard:assigned-archive";
 const TARGET_ID = "assigned-archive-id";
 const session = (sessionKey: string) => ({ agentId: "main", sessionKey });
 const entry = (sessionKey: string) => loadSessionEntry(session(sessionKey));
-const findTool = (tools: ReturnType<typeof createOpenClawCodingTools>, name = "sessions") =>
+const findTool = (tools: AnyAgentTool[], name = "sessions") =>
   expectDefined(
     tools.find((tool) => tool.name === name),
     `${name} tool`,
@@ -277,7 +278,7 @@ describe("scoped session archive tools", () => {
         identities: [sessionKey, sessionId],
         assertAllowed: () => {},
       });
-      let retained: ReturnType<typeof createOpenClawCodingTools>[number] | undefined;
+      let retained: AnyAgentTool | undefined;
       try {
         const result = await withOperator(client, async () => {
           const options = toolOptions(cfg, sessionKey, sessionId);

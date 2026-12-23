@@ -5,7 +5,7 @@ import type {
   AgentHarnessV3,
   AgentHarnessRegistrationOptions,
 } from "../agents/harness/types.js";
-import type { AnyAgentTool } from "../agents/tools/common.js";
+import type { StandardAnyAgentTool as AnyAgentTool } from "../agents/tools/common.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import type { OperatorScope } from "../gateway/operator-scopes.js";
 import type { GatewayRequestHandlerOptions } from "../gateway/server-methods/types.js";

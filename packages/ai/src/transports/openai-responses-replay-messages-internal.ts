@@ -38,7 +38,7 @@ import { projectToolAudio } from "../providers/tool-result-audio.js";
 import {
   describeToolResultMediaPlaceholder,
   extractToolResultBlockText,
-  extractToolResultText,
+  projectToolResultText,
 } from "../providers/tool-result-text.js";
 import { transformMessages as transformTranscriptMessages } from "../transcript-transform.js";
 import { shortHash } from "../utils/hash.js";
@@ -274,6 +274,7 @@ export { createAssistantOutput as createOpenAIResponsesAssistantOutput } from ".
 
 export type ConvertResponsesMessagesOptions = {
   providerInput?: ProviderModel["input"];
+  committedToolResultRounds?: readonly number[];
   includeSystemPrompt?: boolean;
   replayResponsesItemIds?: boolean;
   sessionId?: string;
@@ -425,7 +426,12 @@ function convertResponsesMessagesWithStyle(
     }
     messages.push(...input);
   }
-  const replayMessages = projectToolAudio(transformedMessages, supportsAudio);
+  const replayMessages = projectToolAudio(
+    transformedMessages,
+    supportsAudio,
+    undefined,
+    options?.committedToolResultRounds,
+  );
   let msgIndex = 0;
   let recoveryAnchor = replayPlan.anchor;
   let pastRecoveryBoundary = false;
@@ -598,7 +604,7 @@ function convertResponsesMessagesWithStyle(
       }
       return output;
     } else if (msg.role === "toolResult") {
-      const textResult = extractToolResultText(msg.content);
+      const { text: textResult, structuredText } = projectToolResultText(msg.content);
       const hasText = textResult.trim().length > 0;
       const mediaPlaceholder = describeToolResultMediaPlaceholder(msg.content);
       const hasImages = msg.content.some(isImageWithMediaPayload);
@@ -621,7 +627,7 @@ function convertResponsesMessagesWithStyle(
         for (const item of msg.content) {
           if (isImageWithMediaPayload(item)) {
             parts.push(buildResponsesInputImage(item));
-          } else if (hasText && item.type === "text") {
+          } else if (hasText && item?.type === "text") {
             const text = extractToolResultBlockText(item);
             if (text) {
               const joinedText = `${hasExplicitText ? "\n" : ""}${text}`;
@@ -637,6 +643,8 @@ function convertResponsesMessagesWithStyle(
         }
         if (hasText && !hasExplicitText) {
           parts.unshift({ type: "input_text", text: textResult });
+        } else if (hasExplicitText && structuredText) {
+          parts.push({ type: "input_text", text: `\n${structuredText}` });
         } else if (!hasText && mediaPlaceholder === "(see attached media)") {
           parts.unshift({ type: "input_text", text: mediaPlaceholder });
         }

@@ -16,7 +16,7 @@ import { captureSkillReadRoot } from "../skills/runtime/resource-root.js";
 import { createCanonicalFixtureSkill } from "../skills/test-support/test-helpers.js";
 
 const temps = useAutoCleanupTempDirTracker(afterEach);
-type Tool = ReturnType<typeof createOpenClawCodingTools>[number];
+type Tool = ReturnType<typeof createOpenClawCodingToolsInternal>[number];
 const read = (tool: Tool, path: string) => tool.execute("read", { path });
 const denied = (result: Promise<unknown>, pattern = /Path escapes sandbox root/i) =>
   expect(result).rejects.toThrow(pattern);
@@ -32,6 +32,27 @@ it("keeps prepared skill resources out of the public SDK contract", () => {
   );
   expectTypeOf<Parameters<PublicFactory>["length"]>().toEqualTypeOf<0 | 1>();
   expectTypeOf<Sdk>().not.toHaveProperty("createOpenClawCodingToolsInternal");
+});
+
+it("keeps native read audio out of the public coding tool factory", async () => {
+  const workspaceDir = temps.make("openclaw-public-audio-");
+  const frame = Buffer.alloc(417);
+  frame.writeUInt32BE(0xfffb9000);
+  const bytes = Buffer.concat([frame, frame]);
+  const path = join(workspaceDir, "clip.mp3");
+  await fs.writeFile(path, bytes);
+  const options = { workspaceDir, modelHasAudio: true };
+  const sdk = expectReadWriteEditTools(createOpenClawCodingTools(options));
+  const native = expectReadWriteEditTools(createOpenClawCodingToolsInternal(options));
+  expect((await read(sdk.readTool, path)).content).toEqual([
+    { type: "text", text: "Read audio file [audio/mpeg]" },
+    { type: "text", text: expect.stringContaining("audio omitted") },
+  ]);
+  expect((await read(native.readTool, path)).content[1]).toEqual({
+    type: "audio",
+    mimeType: "audio/mpeg",
+    data: bytes.toString("base64"),
+  });
 });
 
 it.each(["empty", "populated"] as const)(

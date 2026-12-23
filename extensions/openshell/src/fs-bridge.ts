@@ -15,6 +15,7 @@ import type {
 } from "openclaw/plugin-sdk/sandbox";
 import {
   createWritableRenameTargetResolver,
+  hasSandboxTextHeader,
   resolveReadOnlyWorkspaceSkillMounts,
 } from "openclaw/plugin-sdk/sandbox";
 import { extractErrorCode, FsSafeError } from "openclaw/plugin-sdk/security-runtime";
@@ -55,15 +56,18 @@ export class OpenShellFsBridge implements SandboxFsBridge {
     return this.readLocalFile(params);
   }
 
-  async readFileWithContentLimit(
-    params: Parameters<NonNullable<SandboxFsBridge["readFileWithContentLimit"]>>[0],
+  async readFileWithNonTextLimit(
+    params: Parameters<NonNullable<SandboxFsBridge["readFileWithNonTextLimit"]>>[0],
   ): Promise<Buffer> {
+    if (!Number.isSafeInteger(params.limitBytes) || params.limitBytes < 0) {
+      throw new RangeError("Sandbox file read limit must be a non-negative safe integer.");
+    }
     return this.readLocalFile(params, params);
   }
 
   private async readLocalFile(
     params: Parameters<SandboxFsBridge["readFile"]>[0],
-    limit?: Parameters<NonNullable<SandboxFsBridge["readFileWithContentLimit"]>>[0],
+    limit?: Parameters<NonNullable<SandboxFsBridge["readFileWithNonTextLimit"]>>[0],
   ): Promise<Buffer> {
     const target = this.resolveTarget(params);
     const hostPath = target.hostPath;
@@ -79,7 +83,7 @@ export class OpenShellFsBridge implements SandboxFsBridge {
           if (stat.size > maxBytes && stat.size <= hardLimit) {
             const prefix = Buffer.alloc(Math.min(4096, maxBytes));
             const { bytesRead } = await handle.read(prefix, 0, prefix.length, 0);
-            if (bytesRead === prefix.length && !limit.appliesTo(prefix)) {
+            if (bytesRead > 0 && bytesRead === prefix.length && hasSandboxTextHeader(prefix)) {
               maxBytes = hardLimit;
             }
           }

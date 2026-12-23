@@ -76,6 +76,13 @@ it("sanitizes legacy tool-use IDs alongside tool-call IDs", async () => {
   );
 });
 
+it("keeps user text when replay removes empty blocks beside a null entry", async () => {
+  await check(
+    [{ role: "user", content: [null, text(""), text("kept")] }],
+    [{ role: "user", content: [text("kept")] }],
+  );
+});
+
 it("drops empty assistant turns while preserving the user turn", async () => {
   const user = { role: "user" as const, content: "hello", timestamp: 0 };
   await check([user, assistant([text(" ")]), assistant([], { stopReason: "error" })], [user]);

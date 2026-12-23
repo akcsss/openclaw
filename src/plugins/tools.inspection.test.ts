@@ -4,6 +4,7 @@ import { afterEach, assert, expect, it } from "vitest";
 import { createDeferred } from "../../test/helpers/promise.js";
 import { createOpenClawCodingToolsAsync } from "../agents/agent-tools.js";
 import { upsertAuthProfile } from "../agents/auth-profiles/profiles.js";
+import { bindNativeToolSurface } from "../agents/harness/host-bound-tool.js";
 import { createAdmittedHostCapabilityTestFixture } from "../agents/harness/host-capability.test-support.js";
 import { resolveOpenClawPluginToolsForOptions } from "../agents/openclaw-plugin-tools.js";
 import { createOpenClawToolsAsync } from "../agents/openclaw-tools.js";
@@ -234,7 +235,7 @@ it.each(
             }
             const tool = (await pending).find((candidate) => candidate.name === "project_tool");
             assert(tool, "registered project tool remains available");
-            const [bound] = host!.hostCapabilities.bindToolSurface([tool]);
+            const [bound] = bindNativeToolSurface(host!.hostCapabilities, [tool]);
             const result = bound!.execute("read", {});
             if (workspaceAccess === "execute") {
               await releaseWorkspace(result, "execute");

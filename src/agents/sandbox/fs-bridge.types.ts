@@ -57,10 +57,9 @@ export type SandboxFsBridge = {
     maxBytes?: number;
     expectedPolicyPath?: string;
   }): Promise<Buffer>;
-  readFileWithContentLimit?(
+  readFileWithNonTextLimit?(
     params: Parameters<SandboxFsBridge["readFile"]>[0] & {
       limitBytes: number;
-      appliesTo: (prefix: Buffer) => boolean;
     },
   ): Promise<Buffer>;
   readFileWithSource?(params: Parameters<SandboxFsBridge["readFile"]>[0]): Promise<{

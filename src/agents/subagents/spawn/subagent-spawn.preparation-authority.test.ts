@@ -3,8 +3,8 @@ import {
   installSpawnAuthorityFixture,
 } from "./subagent-spawn.authority.test-support.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import "./subagent-spawn-model.mocks.shared.js";
 import { awaitGateBeforeSettlement, createDeferred } from "../../../../test/helpers/promise.js";
+import "./subagent-spawn-model.mocks.shared.js";
 import { forkSessionEntryFromParent } from "../../../auto-reply/reply/session-fork.js";
 import { captureRuntimeConfigAsyncReader } from "../../../config/config.js";
 import {
@@ -38,6 +38,7 @@ import { copyAgentToolMetadata } from "../../agent-tool-metadata.js";
 import { finalizeAgentTools } from "../../agent-tools.finalize.js";
 import type { AnyAgentTool } from "../../agent-tools.types.js";
 import { createEnteredGate } from "../../entered-gate.test-support.js";
+import { bindNativeToolSurface } from "../../harness/host-bound-tool.js";
 import { createAgentHarnessHostCapabilities } from "../../harness/host-capability.js";
 import { createAgentsWaitTool } from "../../tools/agents-wait-tool.js";
 import {
@@ -381,7 +382,7 @@ describe("pending spawn preparation authority", () => {
     });
     const tools = [observed, wait];
     const [tool] = host
-      ? finalizeAgentToolAvailability(host.capabilities.bindToolSurface(tools))
+      ? finalizeAgentToolAvailability(bindNativeToolSurface(host.capabilities, tools))
       : finalizeParentTools(bound, tools);
     const wrapped = asCaller(bound, () =>
       tool!.execute!(

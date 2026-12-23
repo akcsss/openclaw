@@ -7,6 +7,7 @@ import {
   prepareAgentRunAdmission,
   type AdmittedRunOperatorAuthority,
 } from "../agents/admitted-run-context.js";
+import { bindNativeToolSurface } from "../agents/harness/host-bound-tool.js";
 import { createAgentHarnessHostCapabilities } from "../agents/harness/host-capability.js";
 import { readPersistedFileStat } from "../agents/sessions/tools/file-write-verification.js";
 import { createWriteTool } from "../agents/sessions/tools/write.js";
@@ -161,7 +162,7 @@ it.each(
             }),
           );
           const tool = expectDefined(
-            host.capabilities.bindToolSurface([
+            bindNativeToolSurface(host.capabilities, [
               createWriteTool(stateDir, {
                 operations: {
                   mkdir: async (dir) => {

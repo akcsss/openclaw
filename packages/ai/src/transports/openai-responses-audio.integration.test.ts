@@ -15,6 +15,7 @@ import {
 } from "../providers/openai-responses.js";
 import { claimConversationProviderState } from "../session-resources.js";
 import { createOpenAIResponsesTransportStreamFn } from "./openai-responses-client.js";
+import { PersistentResponsesTurn } from "./openai-responses-continuation.js";
 import {
   createResponsesLoopbackServer,
   responsesLoopbackModel,
@@ -22,6 +23,8 @@ import {
 import { prepareCompactedInput } from "./openai-responses-params-internal.js";
 import {
   completedResponse,
+  outputItem,
+  wireCall,
   userMessage,
   wireMessage,
   wireUser,
@@ -208,4 +211,53 @@ it("sends managed tool audio once in a labelled user message after the function 
       content: [{ type: "input_text", text: "Audio from tool result #1 (listen):" }, wireWav],
     },
   ]);
+});
+
+it("keeps accepted recording history on a persistent tool continuation at the audio limit", async () => {
+  const server = await createResponsesLoopbackServer((turn) => {
+    const item = turn < 3 ? wireCall(String(turn), "read") : wireMessage("msg_done", "done");
+    return [
+      outputItem("done", item, 0),
+      completedResponse(`resp_${turn}`, [item], { store: true }),
+    ];
+  });
+  onTestFinished(() => server.close());
+  const persistentReasoning = new PersistentResponsesTurn();
+  const requestOptions = {
+    ...options,
+    persistentReasoning,
+    onPayload: (payload: unknown) => Object.assign({}, payload, { store: true }),
+  };
+  const context: NativeContext = { messages: [userMessage("Read both files.")] };
+  const send = async () => (await transport(model, context, requestOptions)).result();
+  for (const id of [1, 2]) {
+    const reply = await send();
+    const call = reply.content.find((block) => block.type === "toolCall");
+    if (!call) {
+      throw new Error(reply.errorMessage ?? "Missing read call");
+    }
+    context.messages.push(reply, {
+      role: "toolResult",
+      toolCallId: call.id,
+      toolName: "read",
+      timestamp: id + 1,
+      isError: false,
+      content: [{ ...wav, data: (id === 1 ? "A" : "B").repeat(12_000_000) }],
+    });
+  }
+  const result = await send();
+  expect(result.errorMessage).toBeUndefined();
+  expect(result.stopReason).toBe("stop");
+  expect(server.requests[1]?.previous_response_id).toBe("resp_1");
+  expect(server.rawRequests[1]).toContain('"type":"input_audio"');
+  expect(server.requests[2]).toMatchObject({
+    previous_response_id: "resp_2",
+    input: [
+      {
+        type: "function_call_output",
+        call_id: "call_2",
+        output: expect.stringContaining("recording history limit reached"),
+      },
+    ],
+  });
 });

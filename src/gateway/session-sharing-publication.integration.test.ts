@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { installPrivateUpdateHandoffStore } from "../../test/helpers/private-update-handoff-store.js";
 import { useAutoCleanupTempDirTracker } from "../../test/helpers/temp-dir.js";
 import { prepareSystemAgentRunAdmission } from "../agents/admitted-run-context.js";
+import { bindNativeToolSurface } from "../agents/harness/host-bound-tool.js";
 import { createAgentHarnessHostCapabilities } from "../agents/harness/host-capability.js";
 import { readPersistedFileStat } from "../agents/sessions/tools/file-write-verification.js";
 import { createWriteTool } from "../agents/sessions/tools/write.js";
@@ -132,7 +133,7 @@ it.each([
             pluginId: "fixture",
             attempt: { runId, ...fixture.target, admittedRunContext: admitted, abortSignal },
           });
-          const tool = host.capabilities.bindToolSurface([
+          const tool = bindNativeToolSurface(host.capabilities, [
             createWriteTool(stateDir, {
               operations: {
                 mkdir: async (dir) => {

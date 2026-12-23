@@ -4,6 +4,7 @@ import { afterAll, assert, beforeAll, describe, expect, it, vi } from "vitest";
 import { readRunExecutionGrant } from "../../agents/admitted-run-context.js";
 import { createExecTool } from "../../agents/bash-tools.js";
 import type { RunEmbeddedAgentParams } from "../../agents/embedded-agent-runner/run/params.js";
+import { bindNativeToolSurface } from "../../agents/harness/host-bound-tool.js";
 import { createAgentHarnessHostCapabilities } from "../../agents/harness/host-capability.js";
 import { projectEffectiveExecPolicy } from "../../agents/session-permission-exec-mode.js";
 import { replaceSessionEntry } from "../../config/sessions/session-accessor.js";
@@ -220,7 +221,7 @@ describe("authenticated Talk permission parity", () => {
           admittedRunContext,
         },
       });
-      const [tool] = host.capabilities.bindToolSurface([execTool(params.runId)]);
+      const [tool] = bindNativeToolSurface(host.capabilities, [execTool(params.runId)]);
       assert(tool, "Missing admitted tool");
       try {
         invalidateGatewayDeviceRevocation(context, "parity-caller", "operator");

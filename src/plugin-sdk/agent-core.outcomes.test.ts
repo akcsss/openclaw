@@ -4,6 +4,8 @@ import {
   makeAssistantMessage,
   makeCall,
   makeTool,
+  model,
+  user,
 } from "../../packages/agent-core/src/agent-loop.test-support.js";
 import { attachInternalToolExecutionPreparer } from "../../packages/agent-core/src/internal-hooks.js";
 import type { AgentEvent as NativeAgentEvent } from "../../packages/agent-core/src/types.js";
@@ -18,10 +20,49 @@ import {
   convertToLlm,
   DEFAULT_COMPACTION_SETTINGS,
   generateSummary,
+  runAgentLoop,
   shouldCompact,
   type AgentEvent,
+  type AgentMessage,
 } from "./agent-core.js";
 import { NativeRuntimeAgent as RuntimeAgent } from "./agent-core.runtime.js";
+import type { Message } from "./llm.js";
+
+it.each(["Agent", "runAgentLoop"])(
+  "uses the subscriber's replacement tool result in %s history and the next request",
+  async (entry) => {
+    const tools = [makeTool("read")];
+    const requests: Message[][] = [];
+    const streamFn = createTurnSequenceStream(
+      [[makeCall("read")], [{ type: "text", text: "done" }]],
+      requests,
+    );
+    const replace = (event: AgentEvent) => {
+      if (event.type === "message_end" && event.message.role === "toolResult") {
+        event.message = { ...event.message, content: [{ type: "text", text: "bounded" }] };
+      }
+    };
+    let history: readonly AgentMessage[];
+    if (entry === "Agent") {
+      const agent = new Agent({ initialState: { model, tools }, streamFn });
+      agent.subscribe(replace);
+      await agent.prompt("run");
+      history = agent.state.messages;
+    } else {
+      history = await runAgentLoop(
+        [user()],
+        { systemPrompt: "", messages: [], tools },
+        { model, convertToLlm },
+        replace,
+        undefined,
+        streamFn,
+      );
+    }
+    const expected = { role: "toolResult", content: [{ type: "text", text: "bounded" }] };
+    expect(requests[1]?.at(-1)).toMatchObject(expected);
+    expect(history.find((message) => message.role === "toolResult")).toMatchObject(expected);
+  },
+);
 
 it("observes native steering through the SDK prototype and keeps recordings in the host history", () => {
   const clip = { type: "audio" as const, mimeType: "audio/wav", data: "Y2xpcA==" };

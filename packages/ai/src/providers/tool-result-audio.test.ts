@@ -74,6 +74,42 @@ it("keeps Responses function outputs adjacent before labelled tool audio", () =>
   ]);
 });
 
+it.each([
+  [true, true],
+  [true, false],
+  [false, true],
+  [false, false],
+] as const)(
+  "preserves Responses structured fallback with generated notices only (images=%s, generated=%s)",
+  (images, generated) => {
+    const model = makeProviderModel("openai-responses", "openai", "test", {
+      input: images ? ["text", "image"] : ["text"],
+    });
+    const source = context(model);
+    const result = source.messages[1];
+    if (result?.role !== "toolResult") {
+      throw new Error("Missing tool result");
+    }
+    const notice = "(audio omitted: provider does not support audio input)";
+    const image = { type: "image", mimeType: "image/png", data: "aW1n" };
+    const structured = { type: "json", value: 42 };
+    Object.assign(result, {
+      content: [generated ? wav : { type: "text", text: notice }, structured, image],
+    });
+    const input = convertProviderResponsesMessages(model, source, new Set(["openai"]));
+    const item = input.find((entry) => entry.type === "function_call_output");
+    const output = item?.output;
+    const text = Array.isArray(output)
+      ? output.flatMap((part) => (part.type === "input_text" ? [part.text] : [])).join("")
+      : output;
+    expect(text).toContain(notice);
+    expect(text?.split(JSON.stringify(structured))).toHaveLength(generated ? 2 : 1);
+    expect(Array.isArray(output) && output.some((part) => part.type === "input_image")).toBe(
+      images,
+    );
+  },
+);
+
 it("keeps Chat Completions tool replies adjacent and never sends undeclared audio", () => {
   const model = makeProviderModel("openai-completions", "openai", "test");
   const source = context(model);
@@ -266,36 +302,63 @@ it("trims shifted Google history but not audio changed in place by a hook", () =
   ]);
 });
 
-it.each([false, true])(
-  "keeps shifted current Google audio when it matches removed history (clone=%s)",
-  (clone) => {
+it.each(["clone", "same tool", "remove", "clone-remove", "reorder", "edit", "partial"] as const)(
+  "preserves current Google audio matching history after a payload hook: %s",
+  (hook) => {
     const audio = (value: string) => ({
       inlineData: { mimeType: wav.mimeType, data: value.repeat(256) },
     });
     const history = audio("A");
     const current = audio("A");
-    const tools = [audio("B"), audio("B")];
+    const tools = [audio(hook === "same tool" ? "A" : "B"), audio("B")];
     const historicalAudio = new WeakSet<object>([history]);
     const toolAudio = new WeakSet<object>(tools);
     const request = {
-      contents: [history, current, ...tools].map((part) => ({ role: "user", parts: [part] })),
+      contents: [history, current, ...tools].map((part, index) => ({
+        role: "user",
+        parts: [{ text: String(index) }, part],
+      })),
     };
     const restore = captureGoogleAudioSlots(request, historicalAudio, toolAudio);
-    const next = clone ? structuredClone(request) : request;
-    next.contents.shift();
+    if (hook === "edit") {
+      history.inlineData.data = audio("C").inlineData.data;
+    } else if (hook === "reorder") {
+      request.contents.unshift(...request.contents.splice(0, 2).toReversed());
+    }
+    const next = hook === "remove" ? request : structuredClone(request);
+    if (hook === "remove" || hook === "clone-remove") {
+      next.contents.shift();
+    } else if (hook === "partial") {
+      next.contents[0]?.parts.splice(1, 1, structuredClone(current));
+      next.contents[1]?.parts.splice(1, 1, history);
+    }
     restore(next);
     fitGoogleAudioHistory(
       next,
-      GOOGLE_REQUEST_BYTES_EXCLUSIVE,
+      GOOGLE_REQUEST_BYTES_EXCLUSIVE + (hook === "same tool" ? 256 : 0),
       historicalAudio,
       undefined,
       toolAudio,
     );
-    expect(next.contents.flatMap((turn) => turn.parts)).toEqual([
-      audio("A"),
-      { text: expect.stringContaining("tool audio omitted") },
-      audio("B"),
-    ]);
+    const omitted = { text: "(audio omitted: recording history limit reached)" };
+    const omittedTool = { text: expect.stringContaining("tool audio omitted") };
+    const parts = next.contents.map((turn) => turn.parts[1]);
+    if (hook === "same tool") {
+      expect(parts).toEqual([omitted, audio("A"), omittedTool, audio("B")]);
+    } else if (hook === "clone") {
+      expect(parts).toEqual([omitted, audio("A"), audio("B"), audio("B")]);
+    } else if (hook === "partial") {
+      expect(parts).toEqual([audio("A"), omitted, audio("B"), audio("B")]);
+    } else if (hook === "reorder" || hook === "edit") {
+      expect(parts).toEqual([
+        audio(hook === "edit" ? "C" : "A"),
+        audio("A"),
+        omittedTool,
+        audio("B"),
+      ]);
+    } else {
+      expect(parts).toEqual([audio("A"), omittedTool, audio("B")]);
+    }
   },
 );
 

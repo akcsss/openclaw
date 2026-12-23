@@ -38,15 +38,15 @@ import { createOpenClawCodingTools } from "./agent-tools.js";
 import { resolveConversationCapabilityProfile } from "./conversation-capability-profile.js";
 import { createPluginOnlyToolConstructionPlan } from "./test-helpers/tool-construction-plan.js";
 import { createToolSearchCatalogRef, registerHeadlessToolSearchCatalog } from "./tool-search.js";
-import { jsonResult, type AnyAgentTool } from "./tools/common.js";
+import { jsonResult, type AnyAgentTool, type StandardAnyAgentTool } from "./tools/common.js";
 import {
   createAdmittedGatewayToolCallerIdentity,
   getGatewayToolCallerIdentity,
   withGatewayToolCallerIdentity,
 } from "./tools/gateway-caller-context.js";
 
-const browserRuntime = { execute: vi.fn<AnyAgentTool["execute"]>() };
-const readPublicItem = vi.fn<AnyAgentTool["execute"]>();
+const browserRuntime = { execute: vi.fn<StandardAnyAgentTool["execute"]>() };
+const readPublicItem = vi.fn<StandardAnyAgentTool["execute"]>();
 
 let registerBrowserPlugin: NonNullable<OpenClawPluginDefinition["register"]>;
 const sessionKey = "agent:main:policy-regression";

@@ -7,6 +7,7 @@ import { readFileDescriptorBounded } from "../../infra/boundary-file-read.js";
 import { parseDirectoryEntries, type DirectoryEntry } from "../../infra/directory-entries.js";
 import { isMissingPathError } from "../../infra/errors.js";
 import { assertNotOpenClawIdKey, omitOpenClawIdKeys } from "../openclaw-id-key-path.js";
+import { hasTextHeader } from "../sessions/tools/read-attachment.js";
 import type {
   SandboxBackendCommandResult,
   SandboxFsBridgeContext,
@@ -133,9 +134,12 @@ class SandboxFsBridgeImpl implements SandboxFsBridge {
     return (await this.readFileWithSource(params)).data;
   }
 
-  async readFileWithContentLimit(
-    params: Parameters<NonNullable<SandboxFsBridge["readFileWithContentLimit"]>>[0],
+  async readFileWithNonTextLimit(
+    params: Parameters<NonNullable<SandboxFsBridge["readFileWithNonTextLimit"]>>[0],
   ): Promise<Buffer> {
+    if (!Number.isSafeInteger(params.limitBytes) || params.limitBytes < 0) {
+      throw new RangeError("Sandbox file read limit must be a non-negative safe integer.");
+    }
     const target = this.resolveResolvedPath(params);
     return (
       await this.readPinnedFile(
@@ -378,7 +382,7 @@ class SandboxFsBridgeImpl implements SandboxFsBridge {
     hardLimit?: number,
     signal?: AbortSignal,
     expectedPolicyPath?: string,
-    contentLimit?: Parameters<NonNullable<SandboxFsBridge["readFileWithContentLimit"]>>[0],
+    contentLimit?: Parameters<NonNullable<SandboxFsBridge["readFileWithNonTextLimit"]>>[0],
   ): ReturnType<NonNullable<SandboxFsBridge["readFileWithSource"]>> {
     const opened = await this.pathGuard.openReadableFile(target, signal, expectedPolicyPath);
     try {
@@ -390,7 +394,7 @@ class SandboxFsBridgeImpl implements SandboxFsBridge {
           const prefix = Buffer.alloc(Math.min(4096, maxBytes));
           const { bytesRead } = await promisify(fs.read)(opened.fd, prefix, 0, prefix.length, 0);
           signal?.throwIfAborted();
-          if (bytesRead !== prefix.length || contentLimit.appliesTo(prefix)) {
+          if (!bytesRead || bytesRead !== prefix.length || !hasTextHeader(prefix)) {
             throw new RangeError(`File exceeds ${contentLimit.limitBytes} bytes`);
           }
           maxBytes = hardLimit;

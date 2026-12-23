@@ -6,9 +6,9 @@ import {
 import type {
   AgentHarnessAttemptParamsV2,
   AgentMessage,
-  AnyAgentTool,
 } from "openclaw/plugin-sdk/agent-harness-runtime";
 import type { NativeSessionBindingAuthority } from "openclaw/plugin-sdk/agent-harness-session-runtime";
+import type { runAgentHarnessToolInvocation } from "openclaw/plugin-sdk/agent-harness-tool-runtime";
 import {
   appendSessionTranscriptMessageByIdentityStrict,
   publishSessionTranscriptUpdateByIdentity,
@@ -25,6 +25,10 @@ import {
 import { requireAgentsApiSessionTarget } from "./agentsapi-target.js";
 
 type TranscriptAssertion = NativeSessionBindingAuthority["assertLegacyCurrent"];
+
+export type NativeToolResult = Parameters<
+  NonNullable<Parameters<typeof runAgentHarnessToolInvocation>[0]["snapshotResult"]>
+>[0];
 
 export function bindAgentsApiTranscriptAuthority(
   owner: TranscriptAssertion,
@@ -158,7 +162,7 @@ export async function recordAgentsApiNativeToolInvocation(
 export async function recordAgentsApiToolTranscript(
   params: AgentHarnessAttemptParamsV2,
   call: AgentsApiFunctionCall,
-  result: Awaited<ReturnType<AnyAgentTool["execute"]>>,
+  result: NativeToolResult,
   isError: boolean,
   assertCurrent: () => void,
 ): Promise<void> {

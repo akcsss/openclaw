@@ -437,7 +437,7 @@ it("only recommends skill helpers for callable OpenClaw bindings", () => {
 });
 
 it("keeps core signatures visible when the catalog overflows", () => {
-  const targets = createOpenClawCodingTools({
+  const targets: Parameters<typeof createCatalogCodeModeHarness>[0] = createOpenClawCodingTools({
     config: { tools: { codeMode: true, exec: { mode: "full" } } },
     workspaceDir: tempDirs.make("code-mode-catalog-index-"),
     wrapBeforeToolCallHook: false,

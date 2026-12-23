@@ -2,8 +2,10 @@ import { prepareConversationCapabilityProfile } from "../agents/conversation-cap
 import { applyEmbeddedToolGrant } from "../agents/embedded-agent-runner/run/attempt-tool-grant.js";
 import { createAgentHarnessToolSurfaceRuntimeCore } from "../agents/harness/tool-surface-bridge.js";
 import { isLocalModelLeanEnabled } from "../agents/local-model-lean.js";
+import { createStandardToolProjection } from "../agents/standard-agent-tool.js";
 import { withLegacySessionCapabilityRead } from "../agents/subagents/spawn/subagent-session-store-legacy.js";
 import { createRuntimeToolMatcher } from "../agents/tool-policy-match.js";
+import type { StandardAnyAgentTool } from "../agents/tools/common.js";
 import { warnPluginSdkDeprecation } from "../plugins/sdk-deprecation.js";
 import {
   createExactToolMatcher,
@@ -192,7 +194,7 @@ function projectToolSurfaceRuntime(
     toolSearchControlsEnabled: runtime.toolSearchControlsEnabled,
     cleanup: runtime.cleanup,
     compactTools: (
-      tools: Parameters<CoreCompactTools>[0],
+      tools: StandardAnyAgentTool[],
       {
         hookContext,
         localModelLeanApplied,
@@ -207,7 +209,17 @@ function projectToolSurfaceRuntime(
           localModelLeanApplied,
         }),
       );
-      return { tools: compacted, promptToolPolicy };
+      const project = createStandardToolProjection(tools);
+      return {
+        tools: compacted.map(project),
+        promptToolPolicy: {
+          ...promptToolPolicy,
+          apply(...args: Parameters<typeof promptToolPolicy.apply>) {
+            const result = promptToolPolicy.apply(...args);
+            return { ...result, tools: result.tools.map(project) };
+          },
+        },
+      };
     },
   };
 }

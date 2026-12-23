@@ -5,6 +5,7 @@ import {
 } from "openclaw/plugin-sdk/agent-runtime-test-contracts";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentTool, StandardAgentTool } from "../../../packages/agent-core/src/types.js";
 import { createDeferred } from "../../../test/helpers/promise.js";
 import { createPluginRecord } from "../../plugins/loader-records.js";
 import { getPluginInstance } from "../../plugins/plugin-instance-scope.js";
@@ -17,7 +18,6 @@ import {
   rewrapToolWithBeforeToolCallHook,
   wrapToolWithBeforeToolCallHook,
 } from "../agent-tools.before-tool-call.js";
-import type { AgentTool } from "../runtime/index.js";
 import {
   filterRuntimeCompatibleTools,
   type RuntimeToolSchemaDiagnostic,
@@ -67,14 +67,14 @@ function createNormalizer(
   return { instance, provider };
 }
 
-function runtimePlan(normalize: ReturnType<typeof useNormalizer>) {
+function runtimePlan(normalize: (tools: StandardAgentTool[]) => AgentTool[] | null | undefined) {
   return { tools: { normalize, logDiagnostics: vi.fn() } } as unknown as AgentRuntimePlan;
 }
 
 function useNormalizer(provider: ProviderPlugin, persistent = false) {
-  const normalize = (tools: AgentTool[]) =>
+  const normalize = (tools: StandardAgentTool[]) =>
     provider.normalizeToolSchemas!({ tools, provider: provider.id });
-  const implementation = ({ tools }: { tools: AgentTool[] }) => normalize(tools);
+  const implementation = ({ tools }: { tools: StandardAgentTool[] }) => normalize(tools);
   if (persistent) {
     mocks.normalizeProviderToolSchemas.mockImplementation(implementation);
   } else {
@@ -101,7 +101,7 @@ function normalizeTools(
   return normalizeAgentRuntimeTools({ provider: "openai", tools, ...options });
 }
 
-function asCallable({ name, ...definition }: AgentTool) {
+function asCallable<T extends AgentTool>({ name, ...definition }: T) {
   const callable = Object.assign(() => undefined, definition);
   Object.defineProperty(callable, "name", { value: name, enumerable: true });
   return callable;
@@ -195,7 +195,7 @@ describe("AgentRuntimePlan tool policy helpers", () => {
     async (route, mode) => {
       const catalogRef = createToolSearchCatalogRef();
       const metadataWrites: PropertyKey[] = [];
-      const observeMetadataWrites = (definition: AgentTool): AgentTool =>
+      const observeMetadataWrites = <T extends AgentTool>(definition: T): T =>
         new Proxy(definition, {
           set(target, key, value, receiver) {
             if (key === "outputSchema" || key === "hideFromChannelProgress") {

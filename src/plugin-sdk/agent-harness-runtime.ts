@@ -1,3 +1,8 @@
+import type { TSchema } from "typebox";
+import type {
+  AgentTool as NativeTool,
+  StandardAgentTool,
+} from "../../packages/agent-core/src/types.js";
 import { shouldLoadRequesterScopedMcpHarnessRuntime } from "../agents/agent-bundle-mcp-runtime-shared.js";
 import {
   mergeAgentRunAttemptTerminal,
@@ -5,6 +10,7 @@ import {
   projectAgentRunAttemptTerminal,
   setAgentRunAttemptTerminalFailure,
 } from "../agents/agent-run-terminal-outcome.js";
+import { wrapToolWithBeforeToolCallHook as wrapRuntimeTool } from "../agents/agent-tools.before-tool-call.js";
 import type {
   CodexBundleMcpThreadConfig,
   LoadCodexBundleMcpThreadConfigParams,
@@ -34,7 +40,9 @@ import {
   isStructuredInputRecord,
   snapshotStructuredInput,
 } from "../agents/harness/structured-input.js";
+import { normalizeRuntimeToolProjection } from "../agents/runtime-plan/tools.js";
 import type { SandboxFsBridge } from "../agents/sandbox/fs-bridge.js";
+import { createStandardToolProjection, standardAgentTool } from "../agents/standard-agent-tool.js";
 import { filterToolOperations } from "../agents/tool-operation-policy.js";
 import { createToolPolicyMatcher } from "../agents/tool-policy-match.js";
 import { expandToolGroups } from "../agents/tool-policy-shared.js";
@@ -233,7 +241,7 @@ export type {
 export type CompactEmbeddedAgentSessionParams =
   import("../agents/harness/types.js").AgentHarnessCompactParams;
 export type { EmbeddedAgentCompactResult } from "../agents/embedded-agent-runner/types.js";
-export type { AnyAgentTool } from "../agents/tools/common.js";
+export type { StandardAnyAgentTool as AnyAgentTool } from "../agents/tools/common.js";
 export type {
   MessagingToolSend,
   MessagingToolSourceReplyPayload,
@@ -465,10 +473,15 @@ export function queueAgentHarnessMessage(
 }
 export { finalizeAgentToolAvailability } from "../agents/agent-tool-availability.js";
 export { disposeRegisteredAgentHarnesses } from "../agents/harness/registry.js";
-export {
-  logAgentRuntimeToolDiagnostics,
-  normalizeAgentRuntimeTools,
-} from "../agents/runtime-plan/tools.js";
+export { logAgentRuntimeToolDiagnostics } from "../agents/runtime-plan/tools.js";
+function standardNormalizeAgentRuntimeTools<
+  T extends TSchema = TSchema,
+  D = unknown,
+  S extends NativeTool<T, D> = StandardAgentTool<T, D>,
+>(params: Parameters<typeof normalizeRuntimeToolProjection<T, D, S>>[0]) {
+  const { sources, normalized } = normalizeRuntimeToolProjection<T, D, S>(params);
+  return normalized.map(createStandardToolProjection<T, D, S>(sources));
+}
 export {
   filterProviderNormalizableTools,
   inspectRuntimeToolInputSchemas,
@@ -678,11 +691,13 @@ export {
   requestDeferredPluginToolApproval,
   runBeforeToolCallHook,
   setBeforeToolCallDiagnosticsEnabled,
-  wrapToolWithBeforeToolCallHook,
   type BeforeToolCallPolicyDiagnosticState,
   type BeforeToolCallFailureDisposition,
   type DeferredPluginToolApproval,
 } from "../agents/agent-tools.before-tool-call.js";
+function standardWrapToolWithBeforeToolCallHook(...args: Parameters<typeof wrapRuntimeTool>) {
+  return standardAgentTool(wrapRuntimeTool(...args));
+}
 export { isReplaySafeToolCall } from "../agents/tool-mutation.js";
 export {
   resolveAgentHarnessBeforePromptBuildResult,
@@ -787,3 +802,7 @@ export const toolPolicy = Object.freeze({
   expandToolGroups,
   filterToolOperations,
 });
+
+export { standardNormalizeAgentRuntimeTools as normalizeAgentRuntimeTools };
+
+export { standardWrapToolWithBeforeToolCallHook as wrapToolWithBeforeToolCallHook };

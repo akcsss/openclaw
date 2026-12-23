@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Value } from "typebox/value";
 import { expect } from "vitest";
+import { bindNativeToolSurface } from "../agents/harness/host-bound-tool.js";
 import { createAdmittedHostCapabilityTestFixture } from "../agents/harness/host-capability.test-support.js";
 import { createReadTool } from "../agents/sessions/tools/read.js";
 import type { AnyAgentTool } from "../agents/tools/common.js";
@@ -33,7 +34,7 @@ export async function expectSuccessorWorkspaceRead(params: {
       ...read,
       execute: (id, args, signal) => read.execute(id, Value.Parse(read.parameters, args), signal),
     };
-    const [bound] = host.hostCapabilities.bindToolSurface([source]);
+    const [bound] = bindNativeToolSurface(host.hostCapabilities, [source]);
     if (!bound) {
       throw new Error("Expected a host-bound read tool");
     }
