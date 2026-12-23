@@ -825,7 +825,7 @@ export class PersistentResponsesTurn {
   #toolResultRounds: readonly number[] = [];
 
   get committedToolResultRounds(): readonly number[] | undefined {
-    return this.#compacted ? undefined : this.#toolResultRounds;
+    return this.#compacted || !this.#toolResultRounds.length ? undefined : this.#toolResultRounds;
   }
   #transitionIndex?: number;
   readonly reasoning: { effort?: never; experimental: { persistent: { deadline: "24h" } } } = {
