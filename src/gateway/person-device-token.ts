@@ -1,10 +1,17 @@
+import { readRuntimeConfig as getRuntimeConfig } from "../config/runtime-snapshot.js";
 import type { PairedDeviceTokenIdentity } from "../infra/device-pairing-core.types.js";
 import { getPublishedPairedDeviceTokenGrant } from "../infra/device-pairing-publication.js";
 import { loadPairedDevicePairingStoreRecordReadOnly } from "../infra/device-pairing-store-readonly.js";
 import { isDeviceTokenIssuerCurrent } from "../infra/device-pairing-token-policy.js";
-import { verifyDeviceToken } from "../infra/device-pairing-tokens.js";
+import { deviceAuthTokenForWire } from "../infra/device-pairing-token-utils.js";
+import { ensureDeviceToken, verifyDeviceToken } from "../infra/device-pairing-tokens.js";
 import type { DeviceAuthToken } from "../infra/device-pairing.types.js";
-import { isGatewayAuthPolicyCurrent } from "./auth-policy.js";
+import { verifyPairingToken } from "../infra/pairing-token.js";
+import {
+  captureGatewayAuthPolicy,
+  isGatewayAuthGrantCurrent,
+  isGatewayAuthPolicyCurrent,
+} from "./auth-policy.js";
 import { prepareDeviceTokenBindingLookup } from "./openclaw-id/device-token-binding.js";
 import { matchesVerifiedIdentity } from "./operator-identity-scopes.js";
 
@@ -44,6 +51,40 @@ export async function preparePairedDeviceAccess(
   await loadPairedDevicePairingStoreRecordReadOnly(access.identity.deviceId);
   const lookupPeer = preparedPeerLookup ?? (await prepareDeviceTokenBindingLookup());
   return resolvePairedDeviceAccessGrant(access, requiredSharedGatewaySessionGeneration, lookupPeer);
+}
+
+export async function renewProxyPersonDeviceToken(
+  params: Parameters<typeof verifyGatewayDeviceToken>[0],
+): Promise<void> {
+  const { deviceId, role, token, expectedVerifiedIdentity: identity } = params;
+  const generation = params.requiredSharedGatewaySessionGeneration;
+  if (!identity || !generation) {
+    return;
+  }
+  const device = await loadPairedDevicePairingStoreRecordReadOnly(deviceId);
+  const entry = device?.tokens?.[role];
+  const person = entry?.person;
+  if (
+    !entry ||
+    entry.revokedAtMs ||
+    person?.authPolicy.authMethod !== "trusted-proxy" ||
+    !person.authPolicy.verifiedIdentity ||
+    !matchesVerifiedIdentity(person.authPolicy.verifiedIdentity, identity) ||
+    !verifyPairingToken(token, deviceAuthTokenForWire(entry)) ||
+    !isGatewayAuthGrantCurrent(person.authPolicy) ||
+    (isDeviceTokenIssuerCurrent(entry, generation) && isGatewayAuthPolicyCurrent(person.authPolicy))
+  ) {
+    return;
+  }
+  const policy = captureGatewayAuthPolicy(getRuntimeConfig(), person.authPolicy);
+  await ensureDeviceToken({
+    deviceId,
+    role,
+    scopes: entry.scopes,
+    authenticatedToken: token,
+    issuer: entry.issuer && { ...entry.issuer, generation },
+    person: { ...person, authPolicy: { ...person.authPolicy, generation: policy.generation } },
+  });
 }
 
 export async function verifyGatewayDeviceToken(

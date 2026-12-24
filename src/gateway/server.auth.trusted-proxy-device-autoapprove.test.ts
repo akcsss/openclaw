@@ -743,6 +743,9 @@ test("keeps a person's browser sign-in when the list of allowed users changes ar
   await allow(["operator@example.com", "added@example.com"]);
   expect(await connect(requested)).toEqual({ ok: true, deviceToken });
 
+  await allow(["operator@example.com"]);
+  expect(await connect(WITH_APPROVALS, deviceToken)).toEqual({ ok: true, deviceToken });
+
   await allow(["added@example.com"]);
   expect((await connect(requested)).ok).toBe(false);
   expect((await connect(WITH_APPROVALS, deviceToken)).ok).toBe(false);
