@@ -1,5 +1,5 @@
 import "../../test-utils/prepare-compiled-subprocesses.js";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SqliteWorkerError } from "../../infra/sqlite-worker-error.js";
 import {
   createAgentHarnessToolCallMessage,
@@ -137,6 +137,13 @@ it("rejects later saves once one failed, so no later text hides a gap", async ()
   expect(await savedKeys()).toEqual(["a1"]);
 });
 
+it("saves nothing once the chat belongs to another session", async () => {
+  const history = createSessionTurnHistory({ ...scope, runId: "run-1" });
+  await upsertSessionEntry({ ...scope, entry: { sessionId: "replaced", updatedAt: 2 } });
+  await expect(history.append([answer("late", "a1")])).rejects.toThrow("Session changed");
+  expect(await savedKeys()).toEqual([]);
+});
+
 it.each([
   ["locked", () => Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" })],
   ["full", () => new SqliteWorkerError("database or disk is full", "outcome-unknown")],
@@ -187,6 +194,49 @@ it("saves again once a refused source allows it", async () => {
   allowed = true;
   await history.append([answer("final", "a2")]);
   expect(await savedKeys()).toEqual(["a2"]);
+});
+
+it("prepares only unsaved messages and keeps saved ones as they are", async () => {
+  const [call, result] = toolGroup();
+  await createSessionTurnHistory(scope).append([call!, result!]);
+  const saved = await readVisibleSessionTranscriptMessageEntries(scope);
+  const history = createSessionTurnHistory({ ...scope, runId: "run-1" });
+  const prepare = vi.fn((message: ReturnType<typeof answer>) => ({
+    ...message,
+    content: [{ type: "text" as const, text: "prepared" }],
+  }));
+  const unwanted = vi.fn(() => undefined);
+
+  expect(await history.append(toolGroup(), { prepare: unwanted })).toMatchObject([
+    { appended: false },
+    { appended: false },
+  ]);
+  expect(unwanted).not.toHaveBeenCalled();
+  expect(await readVisibleSessionTranscriptMessageEntries(scope)).toEqual(saved);
+
+  expect(
+    await history.append([answer("dropped", "a1"), answer("kept", "a2")], {
+      prepare: (message) => (message.idempotencyKey === "a1" ? undefined : message),
+    }),
+  ).toEqual([]);
+  await history.append([answer("original", "a3")], { prepare });
+  expect(prepare).toHaveBeenCalledOnce();
+  expect(await savedKeys()).toEqual(["t1:call", "t1:result", "a3"]);
+  expect((await readVisibleSessionTranscriptMessageEntries(scope)).at(-1)?.message).toMatchObject({
+    content: [{ type: "text", text: "prepared" }],
+    __openclaw: { runId: "run-1" },
+  });
+});
+
+it("rejects a half-saved tool group even when its missing part is dropped", async () => {
+  const [call, result] = toolGroup();
+  await createSessionTurnHistory(scope).append([call!]);
+  const history = createSessionTurnHistory({ ...scope, runId: "run-1" });
+  await expect(history.append([call!, result!], { prepare: () => undefined })).rejects.toThrow(
+    "not wholly inserted or replayed",
+  );
+  await expect(history.append([answer("later", "a1")])).rejects.toThrow("not wholly inserted");
+  expect(await savedKeys()).toEqual(["t1:call"]);
 });
 
 it("skips saved rows and fills gaps when only unsaved rows are wanted", async () => {
