@@ -113,14 +113,38 @@ export async function checkDoctorSessionTranscriptsPending(
     target: ExistingAgentDatabaseTarget;
   }) => DoctorMaintenancePending,
 ): Promise<DoctorMaintenancePending> {
+  return checkDoctorTranscriptDatabasesPending(params, (database, target) => {
+    const reader = new ReadOnlySqliteTranscriptReader(database);
+    let undecidable = false;
+    const sessionIds = params.selectSessionIds
+      ? params.selectSessionIds(reader, () => {
+          undecidable = true;
+        })
+      : reader.sessionIds();
+    for (const sessionId of sessionIds) {
+      const pending = plan({ reader, sessionId, target });
+      if (pending === "work") {
+        return "work";
+      }
+      undecidable ||= pending === "undecidable";
+    }
+    return undecidable ? "undecidable" : "none";
+  });
+}
+
+export function checkDoctorTranscriptDatabasesPending(
+  params: DoctorSessionTranscriptScanParams,
+  inspect: (db: DatabaseSync, target: ExistingAgentDatabaseTarget) => DoctorMaintenancePending,
+): Promise<DoctorMaintenancePending> {
   return decideDoctorPendingFromLiveStores([resolveOpenClawStateSqlitePath(params.env)], () => {
     const targets = listDoctorSessionTranscriptTargets(params).flatMap((candidate) => {
       const scan = params.cleanScanIdentity
         ? beginUpdateDoctorHistoricalScan(candidate.sqlitePath, params.cleanScanIdentity(candidate))
         : undefined;
-      return scan?.reused
-        ? []
-        : [scan ? { ...candidate, sqlitePath: scan.databasePath } : candidate];
+      if (scan?.reused) {
+        return [];
+      }
+      return [scan ? { ...candidate, sqlitePath: scan.databasePath } : candidate];
     });
     return decideDoctorPendingFromLiveStores(
       targets.map((target) => target.sqlitePath),
@@ -130,19 +154,11 @@ export async function checkDoctorSessionTranscriptsPending(
           let database: DatabaseSync | undefined;
           try {
             database = openNodeSqliteDatabase(target.sqlitePath, { readOnly: true });
-            const reader = new ReadOnlySqliteTranscriptReader(database);
-            const sessionIds = params.selectSessionIds
-              ? params.selectSessionIds(reader, () => {
-                  undecidable = true;
-                })
-              : reader.sessionIds();
-            for (const sessionId of sessionIds) {
-              const pending = plan({ reader, sessionId, target });
-              if (pending === "work") {
-                return "work";
-              }
-              undecidable ||= pending === "undecidable";
+            const pending = inspect(database, target);
+            if (pending === "work") {
+              return "work";
             }
+            undecidable ||= pending === "undecidable";
           } catch {
             undecidable = true;
           } finally {

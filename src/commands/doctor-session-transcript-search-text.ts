@@ -12,10 +12,11 @@ import {
 } from "../infra/sqlite-database-admission.js";
 import { resolveSqliteInspectionSignal } from "../infra/sqlite-readonly-worker-context.js";
 import { runOpenClawAgentWriteTransaction } from "../state/openclaw-agent-db.js";
-import { resolveOpenClawStateSqlitePath } from "../state/openclaw-state-db.paths.js";
-import { decideDoctorPendingFromLiveStores } from "./doctor-live-store-pending.js";
 import type { DoctorMaintenancePending } from "./doctor-maintenance-pending.js";
-import { listDoctorSessionTranscriptTargets } from "./doctor-session-transcript-scan.js";
+import {
+  checkDoctorTranscriptDatabasesPending,
+  listDoctorSessionTranscriptTargets,
+} from "./doctor-session-transcript-scan.js";
 import { countLabel } from "./doctor-state-integrity-format.js";
 
 const NOTE_TITLE = "Chat search text";
@@ -115,31 +116,13 @@ export async function checkSessionTranscriptSearchTextRepairPending(
   if (!params.shouldRepair) {
     return "none";
   }
-  const scan = scanParams(params);
-  return decideDoctorPendingFromLiveStores([resolveOpenClawStateSqlitePath(scan.env)], () => {
-    const targets = listDoctorSessionTranscriptTargets(scan);
-    return decideDoctorPendingFromLiveStores(
-      targets.map((target) => target.sqlitePath),
-      () => {
-        let undecidable = false;
-        for (const target of targets) {
-          let database: DatabaseSync | undefined;
-          try {
-            database = openNodeSqliteDatabase(target.sqlitePath, { readOnly: true });
-            for (const page of searchTextRepairPages(database, 1)) {
-              if (page.length > 0) {
-                return "work";
-              }
-            }
-          } catch {
-            undecidable = true;
-          } finally {
-            database?.close();
-          }
-        }
-        return undecidable ? "undecidable" : "none";
-      },
-    );
+  return checkDoctorTranscriptDatabasesPending(scanParams(params), (database) => {
+    for (const page of searchTextRepairPages(database, 1)) {
+      if (page.length > 0) {
+        return "work";
+      }
+    }
+    return "none";
   });
 }
 
