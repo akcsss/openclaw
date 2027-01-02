@@ -95,7 +95,7 @@ export function resolveChatHistoryPageCursors(
   const cursor = (messageId: string, direction: ChatHistoryPageCursor["direction"]) =>
     encodeChatHistoryPageCursor({
       sessionId: anchor.sessionId,
-      source: anchor.source,
+      source: anchor.messageSources?.[messageId] ?? anchor.source,
       ...(anchor.historical ? { historical: true } : {}),
       messageId,
       direction,

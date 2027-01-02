@@ -76,6 +76,7 @@ export type ChatHistoryPageAnchor = Pick<
   hasNewer: boolean;
   oldestMessageId?: string;
   newestMessageId?: string;
+  messageSources?: Record<string, string>;
   messageSequences?: Record<string, number>;
 };
 
